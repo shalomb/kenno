@@ -253,8 +253,9 @@ type worktreeStatus struct {
 	untracked int
 }
 
-// worktreeStates stats and runs `git status --porcelain=v2 -uno` in each
-// non-bare worktree whose directory still exists.
+// worktreeStates checks each existing non-bare worktree. Explicit normal
+// mode reports untracked directories without enumerating their contents,
+// even if status.showUntrackedFiles is disabled in the repository.
 func worktreeStates(ctx context.Context, git Git, worktrees []WorktreeEntry) map[string]worktreeStatus {
 	states := map[string]worktreeStatus{}
 	for _, w := range worktrees {
@@ -266,7 +267,7 @@ func worktreeStates(ctx context.Context, git Git, worktrees []WorktreeEntry) map
 			continue
 		}
 		var st worktreeStatus
-		if out, err := git.Run(ctx, w.Path, "status", "--porcelain=v2", "-uno"); err == nil {
+		if out, err := git.Run(ctx, w.Path, "status", "--porcelain=v2", "--untracked-files=normal"); err == nil {
 			st.dirty, st.untracked = ParseStatusV2(out)
 		}
 		states[w.Path] = st

@@ -297,3 +297,24 @@ func TestScanDirtyDefaultBranchKeepsRepo(t *testing.T) {
 		t.Fatalf("dirty repo must be kept, got %d", len(snap.Repos))
 	}
 }
+
+func TestWorktreeStatesReportsUntrackedSeparately(t *testing.T) {
+	dir := t.TempDir()
+	newRepo(t, dir)
+	gitT(t, dir, "config", "status.showUntrackedFiles", "no")
+
+	status := func() worktreeStatus {
+		return worktreeStates(context.Background(), Git{}, []WorktreeEntry{{Path: dir}})[dir]
+	}
+	if err := os.WriteFile(filepath.Join(dir, "new.txt"), []byte("new\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if st := status(); st.dirty || st.untracked != 1 {
+		t.Fatalf("untracked file should not count as a tracked change: %+v", st)
+	}
+
+	gitT(t, dir, "add", "new.txt")
+	if st := status(); !st.dirty || st.untracked != 0 {
+		t.Fatalf("staged file should no longer count as untracked: %+v", st)
+	}
+}
