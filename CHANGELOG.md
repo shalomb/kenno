@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - README and `docs/architecture.md` rewritten to match the code ([BR-001](briefs/BR-001-oss-readiness.md)).
 - ADR-0001 moved to `architecture/ADRs/` ([ADR-0001](architecture/ADRs/ADR-0001-remove-ttl-based-cache-invalidation.md)).
 - `kenno clone` decides the location from local config only (`github_user` in `config.yaml`, then git's `github.user`) and no longer asks `gh`. If you relied on the `gh` login and set neither, new clones of your own repositories now go to `~/projects/OWNER/REPO`; set `github_user` to keep `~/OWNER/REPO`. Existing clones are not moved ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
+- `kenno clone` of someone else's repository now uses any home folder which shares the owner's name (ignoring case) and holds a repository, so `~/OWNER/REPO` instead of a second copy under `~/projects/OWNER`. A copy that exists only under `~/projects/OWNER` is still reused. Creating such a folder changes where later clones go. Existing clones are not moved ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
 
 ### Added
 - `kenno now scan`: work in flight across your repositories (unmerged and unpushed branches, dirty worktrees, stashes, significant commits), tiered by recent activity and cached ([BR-002](briefs/BR-002-kenno.md) KR-4).

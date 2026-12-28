@@ -273,3 +273,72 @@ func TestCloneRefusesBrokenConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestCloneUsesOwnerFolderInHome(t *testing.T) {
+	// A .git in dirs is a directory; gitFiles are the .git files of worktrees
+	// and submodules.
+	held := "oneTakeda/old/.git"
+	tests := []struct {
+		name                  string
+		dirs, gitFiles        []string
+		link                  string // ~/oneTakeda links to this directory
+		repo, want            string
+		needsCaseSensitiveDir bool
+	}{
+		{name: "new repo", dirs: []string{held}, repo: "oneTakeda/new", want: "oneTakeda/new"},
+		{name: "typed in another case", dirs: []string{held}, repo: "onetakeda/new", want: "oneTakeda/new"},
+		{name: "only in projects", dirs: []string{held, "projects/oneTakeda/Tool"}, repo: "oneTakeda/tool", want: "projects/oneTakeda/Tool"},
+		{name: "only in home", dirs: []string{held, "oneTakeda/Tool", "projects/oneTakeda"}, repo: "oneTakeda/tool", want: "oneTakeda/Tool"},
+		{name: "in both", dirs: []string{held, "oneTakeda/tool", "projects/oneTakeda/tool"}, repo: "oneTakeda/tool", want: "oneTakeda/tool"},
+		{name: "no repo in home folder", dirs: []string{"plugins/stuff"}, repo: "plugins/new", want: "projects/plugins/new"},
+		{name: "no repo, though REPO is there", dirs: []string{"plugins/stuff"}, repo: "plugins/stuff", want: "projects/plugins/stuff"},
+		{name: "empty home folder", dirs: []string{"oneTakeda"}, repo: "oneTakeda/new", want: "projects/oneTakeda/new"},
+		{name: "repo two levels down", dirs: []string{"oneTakeda/group/old/.git"}, repo: "oneTakeda/new", want: "projects/oneTakeda/new"},
+		{name: "home folder is itself a repo", dirs: []string{"oneTakeda/.git"}, repo: "oneTakeda/new", want: "projects/oneTakeda/new"},
+		{name: ".git file", gitFiles: []string{"oneTakeda/worktree/.git"}, repo: "oneTakeda/new", want: "oneTakeda/new"},
+		{name: "link to projects", dirs: []string{"projects/oneTakeda/old/.git"}, link: "projects/oneTakeda", repo: "oneTakeda/old", want: "oneTakeda/old"},
+		{name: "only the other case holds a repo", dirs: []string{"onetakeda", "oneTakeda/old/.git"}, repo: "onetakeda/new", want: "oneTakeda/new", needsCaseSensitiveDir: true},
+		{name: "own repo ignores projects", dirs: []string{"projects/shalomb/kenno"}, repo: "shalomb/kenno", want: "shalomb/kenno"},
+		{name: "own repo, folder without repos", dirs: []string{"Shalomb"}, repo: "Shalomb/new", want: "shalomb/new"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.needsCaseSensitiveDir && !caseSensitive(t) {
+				t.Skip("filesystem ignores case")
+			}
+			e := newCloneEnv(t, ghSucceeds)
+			e.setOwners(t, "shalomb", "")
+			for _, dir := range tt.dirs {
+				e.mkdir(t, dir)
+			}
+			for _, file := range tt.gitFiles {
+				e.mkdir(t, filepath.Dir(file))
+				if err := os.WriteFile(filepath.Join(e.home, file), []byte("gitdir: elsewhere\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tt.link != "" {
+				if err := os.Symlink(filepath.Join(e.home, tt.link), filepath.Join(e.home, "oneTakeda")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.assertSuggests(t, tt.repo, tt.want)
+			if _, err := os.Stat(e.ghCalled); err == nil {
+				t.Error("clone called gh")
+			}
+		})
+	}
+
+	t.Run("real clone", func(t *testing.T) {
+		e := newCloneEnv(t, ghSucceeds)
+		e.serveGitHub(t, "oneTakeda/new")
+		e.mkdir(t, held)
+		out := e.run(t, buildKenno(t), "clone", "oneTakeda/new")
+		if _, err := os.Stat(filepath.Join(e.home, "oneTakeda/new/.git")); err != nil {
+			t.Errorf("clone did not land in ~/oneTakeda: %v\n%s", err, out)
+		}
+		if _, err := os.Stat(e.ghCalled); err == nil {
+			t.Error("clone called gh")
+		}
+	})
+}
