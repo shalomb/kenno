@@ -280,7 +280,7 @@ make install-user
 
 **Docker**
 ```dockerfile
-FROM golang:1.21-alpine AS builder
+FROM golang:1.26-alpine AS builder
 RUN apk add --no-cache sqlite3-dev gcc musl-dev
 WORKDIR /app
 COPY . .
