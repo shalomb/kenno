@@ -218,6 +218,7 @@ Kept here so the next change starts from the truth:
 ## Further reading
 
 * [ADR-0001: remove TTL-based cache invalidation](../architecture/ADRs/ADR-0001-remove-ttl-based-cache-invalidation.md)
+* [ADR-0002: serve cool repos from the scan cache](../architecture/ADRs/ADR-0002-serve-cool-repos-from-the-scan-cache.md)
 * [Concurrency and data integrity](architecture/concurrency.md)
 * [Database reference](database.md)
 * [Command reference](reference/commands.md)

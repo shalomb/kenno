@@ -101,7 +101,8 @@ func ParseForEachRef(out string) []RefInfo {
 }
 
 // ParseStatusV2 reports whether `git status --porcelain=v2` lists tracked
-// changes and how many untracked files it lists (zero when run with -uno).
+// changes and how many untracked files it lists (an untracked directory counts
+// once with --untracked-files=normal).
 func ParseStatusV2(out string) (dirty bool, untracked int) {
 	for _, line := range strings.Split(out, "\n") {
 		switch {
