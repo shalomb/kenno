@@ -191,6 +191,8 @@ curve. The implementation is `calculateFrecencyScore` in `cmd/dirs.go`.
   everyone else's at `~/projects/OWNER/REPO`. "Your own" comes from local
   config only (`github_user` in `config.yaml`, then git's `github.user`), never
   from `gh` or the network, so a repo's path is the same online and offline.
+  An existing directory that differs only in case is reused, and an unreadable
+  or invalid `config.yaml` stops the clone unless `--target` is given.
   `--suggest` shows the choice without cloning.
 
 ## Concurrency and integrity

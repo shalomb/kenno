@@ -25,6 +25,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `gum --help` showed the Cobra scaffold text; removed the dead `--toggle` and `--clear-all-cache` flags.
 - Empty project queries returned `null` in JSON output instead of `[]`.
 - `kenno clone` could put one repository in different places, depending on network access or spelling (`.git`, trailing slash). Input that is not exactly `OWNER/REPO` is now rejected ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
+- `kenno clone` treated `ACME/Tool` and `acme/tool` as different places; an existing directory that differs only in case is now reused ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
+- A `config.yaml` that cannot be read or parsed was silently ignored, so `kenno clone` could choose another place. It now fails and names the file (`--target` still works), and `kenno projects --refresh` warns ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
 
 ### Removed
 - Tracked binary, coverage output, ad-hoc test scripts and stale planning docs.

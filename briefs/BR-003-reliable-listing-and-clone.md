@@ -21,6 +21,11 @@ today's directories first, and to clone a repository to the same place online or
 
 - `kenno clone` reads the owner from local config only: `github_user` in `config.yaml`, then
   git's `github.user`. It never asks the network.
+- Without `--target`, an existing owner directory under `~/projects` and an existing repository
+  directory that differ only in case are reused (exact match first, then sorted order).
+  Names are never lower-cased.
+- A `config.yaml` that cannot be read or parsed stops a clone that needs the owner; only a
+  missing file means an empty config.
 - "Worked today" means seen in the last 24 hours, not since midnight. The row limit in
   `GetFrequentDirs` and the ranking in `sortDirEntries` must both apply it.
 - Existing clones are never moved, and older directories are never dropped to make room in the ranking.

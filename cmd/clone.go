@@ -51,7 +51,11 @@ Examples:
 		if cloneTarget != "" {
 			targetPath = cloneTarget
 		} else {
-			targetPath = defaultClonePath(normalizedRepo)
+			var err error
+			if targetPath, err = defaultClonePath(normalizedRepo); err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
 		}
 
 		if cloneSuggest {
@@ -105,27 +109,65 @@ func normalizeRepoURL(repo string) string {
 // githubOwner returns the user's GitHub login from local config only:
 // github_user in config.yaml, then git's github.user, else "".
 // It never asks the network, so a repository's location cannot change offline.
-func githubOwner() string {
-	if user := readConfig().GithubUser; user != "" {
-		return user
+func githubOwner() (string, error) {
+	config, err := readConfig()
+	if err != nil || config.GithubUser != "" {
+		return config.GithubUser, err
 	}
 	out, err := exec.Command("git", "config", "--global", "github.user").Output()
 	if err != nil {
-		return ""
+		return "", nil // git or the key is absent: no owner
 	}
-	return strings.TrimSpace(string(out))
+	return strings.TrimSpace(string(out)), nil
 }
 
 // defaultClonePath returns the conventional local path for a given OWNER/REPO:
 //   - own repos        → ~/OWNER/REPO, OWNER spelled as configured
 //   - everything else  → ~/projects/OWNER/REPO
-func defaultClonePath(normalizedRepo string) string {
+//
+// An existing directory that differs only in case is reused.
+func defaultClonePath(normalizedRepo string) (string, error) {
 	home := os.Getenv("HOME")
 	org, repo, _ := strings.Cut(normalizedRepo, "/")
-	if owner := githubOwner(); strings.EqualFold(org, owner) {
-		return filepath.Join(home, owner, repo)
+	owner, err := githubOwner()
+	if err != nil {
+		return "", err
 	}
-	return filepath.Join(home, "projects", org, repo)
+	var ownerDir string
+	if strings.EqualFold(org, owner) {
+		ownerDir = filepath.Join(home, owner)
+	} else {
+		projects := filepath.Join(home, "projects")
+		ownerDir = filepath.Join(projects, existingName(projects, org))
+	}
+	return filepath.Join(ownerDir, existingName(ownerDir, repo)), nil
+}
+
+// existingName returns the name of the directory in parent that equals name
+// ignoring case: name itself if present, else the first in sorted order.
+// Without such a directory it returns name.
+func existingName(parent, name string) string {
+	entries, _ := os.ReadDir(parent) // sorted; a missing parent has no entries
+	found := ""
+	for _, entry := range entries {
+		if !strings.EqualFold(entry.Name(), name) {
+			continue
+		}
+		// Stat, so that a symlink to a directory counts.
+		if info, err := os.Stat(filepath.Join(parent, entry.Name())); err != nil || !info.IsDir() {
+			continue
+		}
+		if entry.Name() == name {
+			return name
+		}
+		if found == "" {
+			found = entry.Name()
+		}
+	}
+	if found == "" {
+		return name
+	}
+	return found
 }
 
 // getExistingProjects gets existing projects from cache

@@ -71,6 +71,13 @@ every clone goes to `~/projects/OWNER/REPO`. The owner match ignores case, and
 the directory is spelled as you configured it. kenno never asks `gh` or the
 network, so the location is the same offline.
 
+GitHub names ignore case, so kenno reuses an existing `OWNER` directory under
+`~/projects`, and an existing `REPO` directory inside the owner directory, that
+differs only in case. An exact match wins, else the first in sorted order.
+
+If `config.yaml` cannot be read or parsed, `kenno clone` names the file and
+clones nothing (`--target` still works).
+
 ## Configuration Generation
 
 Kenno automatically generates a config stub when:

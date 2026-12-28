@@ -4,6 +4,7 @@ Copyright © 2023 shalomb <s.bhooshi@gmail.com>
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -27,23 +28,31 @@ type Config struct {
 	GithubUser string   `yaml:"github_user"`
 }
 
-// readConfig reads config.yaml; a missing or invalid file is an empty Config.
-func readConfig() Config {
-	data, err := os.ReadFile(paths.ConfigFile())
+// readConfig reads config.yaml; a missing file is an empty Config, while an
+// unreadable or invalid one is an error naming the file.
+func readConfig() (Config, error) {
+	file := paths.ConfigFile()
+	data, err := os.ReadFile(file)
+	if errors.Is(err, os.ErrNotExist) {
+		return Config{}, nil
+	}
 	if err != nil {
-		return Config{}
+		return Config{}, err
 	}
 
 	var config Config
 	if err := yaml.Unmarshal(data, &config); err != nil {
-		return Config{}
+		return Config{}, fmt.Errorf("%s: %w", file, err)
 	}
-	return config
+	return config, nil
 }
 
 // readYAMLConfig reads project directories from config.yaml
-func readYAMLConfig() []string {
-	config := readConfig()
+func readYAMLConfig() ([]string, error) {
+	config, err := readConfig()
+	if err != nil {
+		return nil, err
+	}
 
 	// Expand ~ to home directory
 	var expandedPaths []string
@@ -56,12 +65,15 @@ func readYAMLConfig() []string {
 		}
 	}
 
-	return expandedPaths
+	return expandedPaths, nil
 }
 
 // loadProjectDirsFromConfig loads project directories from config.yaml and populates database
 func loadProjectDirsFromConfig(db *database.Database) error {
-	configDirs := readYAMLConfig()
+	configDirs, err := readYAMLConfig()
+	if err != nil {
+		return err
+	}
 	if len(configDirs) == 0 {
 		return nil // No config or empty config
 	}
