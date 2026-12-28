@@ -4,6 +4,17 @@
 
 Kenno provides multiple installation methods designed to be user-friendly and follow XDG conventions. The installation process prioritizes user directories over system-wide installation to avoid requiring sudo privileges.
 
+## Prebuilt Binaries
+
+Each [release](https://github.com/shalomb/kenno/releases) has binaries for Linux and macOS, so
+you need neither Go nor SQLite. The command is in the [README](../../README.md#install). To check
+a download against the release's `checksums.txt`, run this in the download folder:
+
+```bash
+sha256sum --ignore-missing -c checksums.txt        # Linux
+shasum -a 256 --ignore-missing -c checksums.txt    # macOS
+```
+
 ## Quick Installation
 
 ### Prerequisites

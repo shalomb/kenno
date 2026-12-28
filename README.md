@@ -50,7 +50,20 @@ every keypress. kenno splits the work: **cron writes, you read.**
 
 ## Install
 
-Requires Go 1.26+ and a C compiler (the SQLite driver uses cgo).
+Prebuilt binaries for Linux and macOS, on amd64 and arm64, come with each
+[release](https://github.com/shalomb/kenno/releases) from v0.1.0. Pick your platform:
+
+```bash
+platform=linux_amd64   # or linux_arm64, darwin_amd64, darwin_arm64
+mkdir -p ~/.local/bin
+curl -fsSL "https://github.com/shalomb/kenno/releases/latest/download/kenno_$platform.tar.gz" |
+  tar -xz -C ~/.local/bin kenno
+```
+
+The macOS binaries are not notarised, so macOS may block one that you download
+with a browser.
+
+To build it yourself you need Go 1.26+ and a C compiler (the SQLite driver uses cgo):
 
 ```bash
 go install github.com/shalomb/kenno@latest

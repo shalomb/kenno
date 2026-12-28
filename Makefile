@@ -17,7 +17,7 @@ RUN_ARGS          := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
 # ...and turn them into do-nothing targets
 $(eval $(RUN_ARGS):;@:)
 
-.PHONY: test-scripts build check ci docs install install-user lint test test-unit test-integration test-coverage test-clean
+.PHONY: test-scripts test-release build check ci docs install install-user lint test test-unit test-integration test-coverage test-clean
 
 build: build-env
 	go mod tidy
@@ -58,12 +58,16 @@ docs: build
 check: lint test-unit-quiet test-scripts
 
 # Station: merge gate (what CI runs)
-ci: lint test-scripts
+ci: lint test-scripts test-release
 	go test -race ./cmd/... ./internal/...
 	$(MAKE) build
 
 test-scripts:
 	./scripts/install_test.sh
+
+# Build and check the release archive for this platform (compiles SQLite, so not in check)
+test-release:
+	./scripts/release-build_test.sh
 
 test-unit-quiet:
 	go test ./cmd/... ./internal/...
