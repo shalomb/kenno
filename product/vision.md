@@ -22,9 +22,9 @@ A brief names the outcome it serves by ID. IDs are never reused.
 
 | ID | Outcome | Status | Evidence or gap |
 |---|---|---|---|
-| O-1 | Listing projects or directories takes under a second and never scans the disk. | unmeasured | The code reads the index ([ADR-0001](../architecture/ADRs/ADR-0001-remove-ttl-based-cache-invalidation.md)); no test checks the time or the absence of a scan |
-| O-2 | The top five `kenno dirs` entries are where you worked today. | unmeasured | Only the score formula is tested, and it can rank a busy directory from yesterday above one used today |
-| O-3 | `kenno clone OWNER/REPO` always puts a repository in the same, predictable place. | partial | Your own repositories go to a different place when your GitHub login cannot be looked up; no test covers the location |
+| O-1 | Listing projects or directories takes under a second and never scans the disk. | met | `TestListingIsFastAndNeverScansTheDisk`: 1,000 projects and 1,000 directories, and the project root is never opened ([ADR-0001](../architecture/ADRs/ADR-0001-remove-ttl-based-cache-invalidation.md)) |
+| O-2 | The top five `kenno dirs` entries are where you worked today. | met | `TestDirsListsLast24HoursFirst`, `TestGetFrequentDirsKeepsTheLast24HoursWithinTheLimit`; "today" means the last 24 hours. Older directories fill the list when fewer than five qualify, and kenno only knows directories it sighted while cron or a listing ran ([BR-003](../briefs/BR-003-reliable-listing-and-clone.md)) |
+| O-3 | `kenno clone OWNER/REPO` always puts a repository in the same, predictable place. | met | `cmd/clone_test.go`: same place online and offline, in every accepted spelling. Your own repositories need `github_user` in `config.yaml` or git's `github.user` to go to `~/OWNER/REPO` ([BR-003](../briefs/BR-003-reliable-listing-and-clone.md)) |
 | O-4 | `kenno now scan` shows the unfinished work in every indexed project active in the last 90 days. | met | `internal/now/scan_test.go`, `internal/now/cache_test.go`; worktree state can lag in repositories idle for two weeks or more ([ADR-0002](../architecture/ADRs/ADR-0002-serve-cool-repos-from-the-scan-cache.md)) |
 | O-5 | An agent can read projects and work in flight as JSON. | met | `TestOutputProjectsJsonFormat`, `TestScanJSONContract` |
 
@@ -49,6 +49,6 @@ When goals conflict, these decide:
 
 ## Where next
 
-1. **O-3**: make the clone location independent of a network lookup, and test it.
-2. **O-2**: decide what "worked today" means, then test the ranking against it.
-   Several tests in `cmd/dirs_test.go` are empty placeholders.
+1. **O-2**: count only real sightings. Every `kenno dirs` run adds one to the frequency of
+   every listed directory, which blurs the order within each group.
+2. **O-2**: replace the empty placeholder tests in `cmd/dirs_test.go`, or remove them.

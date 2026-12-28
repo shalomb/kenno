@@ -11,7 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `make install` links `gum` to `kenno` for existing scripts, unless another `gum` is installed.
 - README and `docs/architecture.md` rewritten to match the code ([BR-001](briefs/BR-001-oss-readiness.md)).
 - ADR-0001 moved to `architecture/ADRs/` ([ADR-0001](architecture/ADRs/ADR-0001-remove-ttl-based-cache-invalidation.md)).
-- `kenno clone` decides the location from local config only (`github_user` in `config.yaml`, then git's `github.user`) and no longer asks `gh`. If you relied on the `gh` login and set neither, new clones of your own repositories now go to `~/projects/OWNER/REPO`; set `github_user` to keep `~/OWNER/REPO`. Existing clones are not moved.
+- `kenno clone` decides the location from local config only (`github_user` in `config.yaml`, then git's `github.user`) and no longer asks `gh`. If you relied on the `gh` login and set neither, new clones of your own repositories now go to `~/projects/OWNER/REPO`; set `github_user` to keep `~/OWNER/REPO`. Existing clones are not moved ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
 
 ### Added
 - `kenno now scan`: work in flight across your repositories (unmerged and unpushed branches, dirty worktrees, stashes, significant commits), tiered by recent activity and cached ([BR-002](briefs/BR-002-kenno.md) KR-4).
@@ -21,10 +21,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Apache-2.0 licence.
 
 ### Fixed
-- `kenno dirs` could list an old, heavily used directory above one you worked in today. Directories seen in the last 24 hours now come first; each group is still ordered by frecency score, ties by path. Scores and output fields are unchanged.
+- `kenno dirs` could list an old, heavily used directory above one you worked in today. Directories seen in the last 24 hours now come first; each group is still ordered by frecency score, ties by path. Scores and output fields are unchanged. With more than 1,000 indexed directories, one used today could be missing from the list ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
 - `gum --help` showed the Cobra scaffold text; removed the dead `--toggle` and `--clear-all-cache` flags.
 - Empty project queries returned `null` in JSON output instead of `[]`.
-- `kenno clone` could put one repository in different places, depending on network access or spelling (`.git`, trailing slash). Input that is not exactly `OWNER/REPO` is now rejected.
+- `kenno clone` could put one repository in different places, depending on network access or spelling (`.git`, trailing slash). Input that is not exactly `OWNER/REPO` is now rejected ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
 
 ### Removed
 - Tracked binary, coverage output, ad-hoc test scripts and stale planning docs.

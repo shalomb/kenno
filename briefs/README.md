@@ -8,6 +8,7 @@ One file per change. The ID is permanent: commits, code and the changelog cite i
 |---|---|---|---|
 | [BR-001](BR-001-oss-readiness.md) | Make the repository presentable and maintainable as OSS | all | landed |
 | [BR-002](BR-002-kenno.md) | Rename the tool from gum to kenno; add `now scan` | all; added O-4 | landed |
+| [BR-003](BR-003-reliable-listing-and-clone.md) | Make listing, ranking and clone location dependable, each proven by a test | O-1, O-2, O-3 | landed |
 
 ## Lifecycle
 
