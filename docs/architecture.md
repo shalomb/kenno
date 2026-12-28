@@ -188,7 +188,11 @@ curve. The implementation is `calculateFrecencyScore` in `cmd/dirs.go`.
   through the REST API and runs a bounded-parallel `git fetch --all --prune`
   (20 at a time) over local repos. Modes: `full`, `incremental`, `metadata`, `repos`.
 * **`kenno clone OWNER/REPO`** puts your own repos at `~/OWNER/REPO` and
-  everyone else's at `~/projects/OWNER/REPO`. "Your own" comes from local
+  everyone else's at `~/projects/OWNER/REPO`, with one exception: any home
+  folder which shares an owner's name and holds a repository (a direct
+  subfolder with a `.git` directory or file) is used for that owner, unless
+  `REPO` exists only under `~/projects/OWNER`. Creating such a folder changes
+  where later clones go. "Your own" comes from local
   config only (`github_user` in `config.yaml`, then git's `github.user`), never
   from `gh` or the network, so a repo's path is the same online and offline.
   An existing directory that differs only in case is reused, and an unreadable

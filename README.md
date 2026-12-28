@@ -41,8 +41,11 @@ every keypress. kenno splits the work: **cron writes, you read.**
   of running processes, lists those seen in the last 24 hours first, and ranks
   each group by how often *and* how recently you were there. No shell hooks to install.
 * **Picker-friendly.** Every list speaks `--format default|simple|fzf|json`.
-* **Predictable clones.** `kenno clone OWNER/REPO` always lands in the same
-  place, so your muscle memory and your tmux sessions agree.
+* **Predictable clones.** `kenno clone OWNER/REPO` picks its place from your
+  config and the folders on disk, never the network, so your muscle memory and
+  your tmux sessions agree. Any folder in your home directory that shares an
+  owner's name and holds a repository is used for that owner, so creating one
+  changes where later clones go.
 * **No secrets.** GitHub access is borrowed from the `gh` CLI.
 
 ## Install
@@ -91,7 +94,7 @@ d() { cd "$(kenno dirs --format simple | fzf)" || return; }
 | `kenno projects` | List Git repositories under your project roots (`--refresh` to rescan) |
 | `kenno dirs` | Rank directories: last 24 hours first, then by frecency (`--demo` shows the scoring curve) |
 | `kenno github` | List your GitHub repositories via `gh` (`--refresh`, `--list`, `--clear`) |
-| `kenno clone OWNER/REPO` | Clone to `~/OWNER/REPO` (yours, per `github_user`) or `~/projects/OWNER/REPO` (others), online or offline; `--suggest` to preview |
+| `kenno clone OWNER/REPO` | Clone to `~/OWNER/REPO` (yours, per `github_user`, or an owner with a repository in `~/OWNER`) or `~/projects/OWNER/REPO` (others), online or offline; `--suggest` to preview |
 | `kenno sync` | Sync GitHub metadata and `git fetch` local repos (`--type full|incremental|metadata|repos`, `--dry-run`) |
 | `kenno now scan` | Work in flight across your repos: unmerged and unpushed branches, dirty worktrees, stashes, significant commits (`--json`) |
 | `kenno integrity` | Check the database for corruption, orphans and duplicates |

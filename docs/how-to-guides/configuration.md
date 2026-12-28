@@ -59,21 +59,34 @@ projects:
 
 ### Clone Location (`github_user`)
 
-`kenno clone OWNER/REPO` puts your own repositories at `~/OWNER/REPO` and all
-others at `~/projects/OWNER/REPO`. Tell kenno your GitHub login:
+`kenno clone OWNER/REPO` puts your own repositories at `~/OWNER/REPO` and
+others at `~/projects/OWNER/REPO`, unless you keep that owner's repositories in
+your home directory (see below). Tell kenno your GitHub login:
 
 ```yaml
 github_user: your-login
 ```
 
 Without this key kenno reads `git config --global github.user`. With neither,
-every clone goes to `~/projects/OWNER/REPO`. The owner match ignores case, and
+every owner is treated as someone else. The owner match ignores case, and
 the directory is spelled as you configured it. kenno never asks `gh` or the
 network, so the location is the same offline.
 
 GitHub names ignore case, so kenno reuses an existing `OWNER` directory under
 `~/projects`, and an existing `REPO` directory inside the owner directory, that
 differs only in case. An exact match wins, else the first in sorted order.
+
+#### Other owners' folders in your home directory
+
+Any home folder which shares an owner's name (ignoring case) and holds a
+repository is used for that owner: `kenno clone OWNER/REPO` then goes to
+`~/OWNER/REPO`. Creating such a folder changes where later clones go.
+
+- A folder holds a repository when a direct subfolder contains `.git`, as a
+  directory or a file. Deeper repositories do not count.
+- When `REPO` already exists in only one of `~/OWNER` and `~/projects/OWNER`,
+  that copy's place is used. When it is in both or neither, `~/OWNER` wins.
+- Nothing is moved, renamed or deleted.
 
 If `config.yaml` cannot be read or parsed, `kenno clone` names the file and
 clones nothing (`--target` still works).
