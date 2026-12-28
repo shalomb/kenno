@@ -32,4 +32,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A `config.yaml` that cannot be read or parsed was silently ignored, so `kenno clone` could choose another place. It now fails and names the file (`--target` still works), and `kenno projects --refresh` warns ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
 
 ### Removed
+- The unused clone-suggestion code; `kenno clone --help` now describes how the location is really chosen ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
 - Tracked binary, coverage output, ad-hoc test scripts and stale planning docs.

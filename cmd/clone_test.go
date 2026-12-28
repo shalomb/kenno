@@ -433,3 +433,11 @@ func TestCloneUsesOwnerFolderInHome(t *testing.T) {
 		}
 	})
 }
+
+func TestCloneHelpDescribesLocationRule(t *testing.T) {
+	e := newCloneEnv(t, ghFails)
+	out := e.run(t, buildKenno(t), "clone", "--help")
+	if !strings.Contains(out, "~/projects/OWNER/REPO") || strings.Contains(out, "similarity") {
+		t.Errorf("clone --help does not describe the location rule:\n%s", out)
+	}
+}
