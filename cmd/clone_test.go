@@ -48,18 +48,42 @@ func (e cloneEnv) run(t *testing.T, name string, args ...string) string {
 	return string(out)
 }
 
+func (e cloneEnv) configFile() string {
+	return filepath.Join(e.home, ".config", "kenno", "config.yaml")
+}
+
+func (e cloneEnv) writeConfig(t *testing.T, data string) {
+	t.Helper()
+	e.mkdir(t, ".config/kenno")
+	if err := os.WriteFile(e.configFile(), []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// mkdir creates a directory relative to HOME.
+func (e cloneEnv) mkdir(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(e.home, dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// serveGitHub serves https://github.com/ from local bare repositories, so no
+// network is needed.
+func (e cloneEnv) serveGitHub(t *testing.T, repos ...string) {
+	t.Helper()
+	remote := t.TempDir()
+	e.run(t, "git", "config", "--global", "url.file://"+remote+"/.insteadOf", "https://github.com/")
+	for _, repo := range repos {
+		e.run(t, "git", "init", "--bare", filepath.Join(remote, repo+".git"))
+	}
+}
+
 // setOwners configures config.yaml github_user and git github.user; "" skips.
 func (e cloneEnv) setOwners(t *testing.T, yamlUser, gitUser string) {
 	t.Helper()
 	if yamlUser != "" {
-		dir := filepath.Join(e.home, ".config", "kenno")
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		data := []byte("github_user: " + yamlUser + "\n")
-		if err := os.WriteFile(filepath.Join(dir, "config.yaml"), data, 0o644); err != nil {
-			t.Fatal(err)
-		}
+		e.writeConfig(t, "github_user: "+yamlUser+"\n")
 	}
 	if gitUser != "" {
 		e.run(t, "git", "config", "--global", "github.user", gitUser)
@@ -141,16 +165,111 @@ func TestCloneLandsAtSuggestedPath(t *testing.T) {
 	}
 	e := newCloneEnv(t, ghFails)
 	e.setOwners(t, "shalomb", "")
-	// Serve https://github.com/ from local repositories, so no network is needed.
-	remote := t.TempDir()
-	e.run(t, "git", "config", "--global", "url.file://"+remote+"/.insteadOf", "https://github.com/")
-	for _, name := range []string{"Shalomb/kenno.git", "acme/tool.git"} {
-		e.run(t, "git", "init", "--bare", filepath.Join(remote, name))
-	}
+	e.serveGitHub(t, "Shalomb/kenno", "acme/tool")
 	for _, tt := range tests {
 		out := e.run(t, buildKenno(t), "clone", tt.repo)
 		if _, err := os.Stat(filepath.Join(e.home, tt.want, ".git")); err != nil {
 			t.Errorf("clone %s did not land in %s: %v\n%s", tt.repo, tt.want, err, out)
 		}
+	}
+}
+
+func caseSensitive(t *testing.T) bool {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "a"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := os.Stat(filepath.Join(dir, "A"))
+	return err != nil
+}
+
+func TestCloneReusesDirectoryDifferingInCase(t *testing.T) {
+	tests := []struct {
+		name               string
+		dirs               []string
+		repo, want         string
+		needsCaseSensitive bool
+	}{
+		{"owner and repo", []string{"projects/ACME/Tool"}, "acme/tool", "projects/ACME/Tool", false},
+		{"owner only", []string{"projects/ACME"}, "acme/Other", "projects/ACME/Other", false},
+		{"own repo", []string{"shalomb/Kenno"}, "Shalomb/kenno", "shalomb/Kenno", false},
+		{"nothing on disk", nil, "ACME/Tool", "projects/ACME/Tool", false},
+		{"exact wins", []string{"projects/ACME/Tool", "projects/acme/tool"}, "acme/tool", "projects/acme/tool", true},
+		{"first in sorted order", []string{"projects/aCme", "projects/Acme"}, "ACME/tool", "projects/Acme/tool", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.needsCaseSensitive && !caseSensitive(t) {
+				t.Skip("filesystem ignores case")
+			}
+			e := newCloneEnv(t, ghFails)
+			e.setOwners(t, "shalomb", "")
+			for _, dir := range tt.dirs {
+				e.mkdir(t, dir)
+			}
+			e.assertSuggests(t, tt.repo, tt.want)
+		})
+	}
+}
+
+func TestCloneThenOtherCaseSharesOnePath(t *testing.T) {
+	e := newCloneEnv(t, ghFails)
+	e.serveGitHub(t, "ACME/Tool")
+	out := e.run(t, buildKenno(t), "clone", "ACME/Tool")
+	if _, err := os.Stat(filepath.Join(e.home, "projects/ACME/Tool/.git")); err != nil {
+		t.Fatalf("clone ACME/Tool: %v\n%s", err, out)
+	}
+	e.assertSuggests(t, "acme/tool", "projects/ACME/Tool")
+}
+
+// runSplit runs kenno and returns its stdout, stderr and exit error.
+func (e cloneEnv) runSplit(t *testing.T, args ...string) (string, string, error) {
+	t.Helper()
+	cmd := exec.Command(buildKenno(t), args...)
+	cmd.Env, cmd.Dir = e.env, e.home
+	var stdout, stderr strings.Builder
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	return stdout.String(), stderr.String(), err
+}
+
+func TestCloneRefusesBrokenConfig(t *testing.T) {
+	broken := map[string]func(*testing.T, cloneEnv){
+		"invalid":    func(t *testing.T, e cloneEnv) { e.writeConfig(t, "github_user: [\n") },
+		"unreadable": func(t *testing.T, e cloneEnv) { e.mkdir(t, ".config/kenno/config.yaml") },
+	}
+	for name, breakConfig := range broken {
+		t.Run(name, func(t *testing.T) {
+			e := newCloneEnv(t, ghFails)
+			e.setOwners(t, "", "shalomb")
+			e.serveGitHub(t, "shalomb/kenno")
+			breakConfig(t, e)
+
+			for _, args := range [][]string{
+				{"clone", "--suggest", "shalomb/kenno"},
+				{"clone", "shalomb/kenno"},
+			} {
+				stdout, stderr, err := e.runSplit(t, args...)
+				if err == nil || stdout != "" || !strings.Contains(stderr, e.configFile()) {
+					t.Errorf("%v: err %v, stdout %q, stderr %q", args, err, stdout, stderr)
+				}
+			}
+			for _, dir := range []string{"shalomb", "projects"} {
+				if _, err := os.Stat(filepath.Join(e.home, dir)); err == nil {
+					t.Errorf("clone created ~/%s", dir)
+				}
+			}
+
+			if _, stderr, err := e.runSplit(t, "projects", "--refresh"); err != nil || !strings.Contains(stderr, e.configFile()) {
+				t.Errorf("projects --refresh: err %v, stderr %q", err, stderr)
+			}
+
+			target := filepath.Join(e.home, "elsewhere")
+			out := e.run(t, buildKenno(t), "clone", "--target", target, "shalomb/kenno")
+			if _, err := os.Stat(filepath.Join(target, ".git")); err != nil {
+				t.Errorf("clone --target: %v\n%s", err, out)
+			}
+		})
 	}
 }
