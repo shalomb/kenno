@@ -199,12 +199,14 @@ func (d *Database) UpsertDirUsage(usage *DirUsage) error {
 	return err
 }
 
-// GetFrequentDirs returns directories sorted by frequency and recency
+// GetFrequentDirs returns directories seen in the last 24 hours first, then by
+// frequency and recency, so the limit never cuts a directory used today.
 func (d *Database) GetFrequentDirs(limit int) ([]*DirUsage, error) {
 	query := `
 		SELECT id, path, frequency, last_seen, created_at, updated_at
 		FROM dir_usage
-		ORDER BY 
+		ORDER BY
+			julianday('now') - julianday(last_seen) < 1 DESC,
 			frequency * (1.0 / (1.0 + (julianday('now') - julianday(last_seen)) / 1.0)) DESC,
 			last_seen DESC
 		LIMIT ?
