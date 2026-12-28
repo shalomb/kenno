@@ -19,6 +19,17 @@ particular its "Known debt" section, which lists the changes most worth making.
    one logical change per commit.
 6. Open a pull request; `main` is protected and needs a green CI run.
 
+## Releases
+
+[release-please](https://github.com/googleapis/release-please) keeps a release pull request open
+with the next version and its changelog. Merging it tags `main` and publishes a GitHub release.
+
+- `fix:` bumps the patch version and `feat:` the minor version. Before 1.0, a breaking change
+  (`feat!:` or a `BREAKING CHANGE:` footer) also bumps the minor version.
+- Other types, such as `docs:` and `ci:`, do not cause a release.
+- Do not edit `CHANGELOG.md` or `.github/.release-please-manifest.json` by hand.
+- To choose a version, add a `Release-As: X.Y.Z` footer to a commit.
+
 ## Building
 
 Requires Go (see `go.mod`) and a C compiler for the cgo SQLite driver.
