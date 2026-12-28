@@ -47,7 +47,7 @@ every keypress. kenno splits the work: **cron writes, you read.**
 
 ## Install
 
-Requires Go 1.21+ and a C compiler (the SQLite driver uses cgo).
+Requires Go 1.26+ and a C compiler (the SQLite driver uses cgo).
 
 ```bash
 go install github.com/shalomb/kenno@latest
