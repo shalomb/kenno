@@ -79,69 +79,52 @@ type CloneSuggestion struct {
 	Reason string
 }
 
-// normalizeRepoURL normalizes repository URLs to org/repo format
+// normalizeRepoURL reduces every accepted spelling of a GitHub repository to
+// OWNER/REPO. It returns "" for anything else.
 func normalizeRepoURL(repo string) string {
-	// Handle full GitHub URLs
-	if strings.HasPrefix(repo, "https://github.com/") {
-		parts := strings.Split(repo, "/")
-		if len(parts) >= 5 {
-			org := parts[3]
-			repoName := strings.TrimSuffix(parts[4], ".git")
-			return org + "/" + repoName
+	path := repo
+	for _, prefix := range []string{"https://github.com/", "git@github.com:"} {
+		if rest, ok := strings.CutPrefix(repo, prefix); ok {
+			path = rest
 		}
 	}
+	path = strings.TrimSuffix(strings.TrimSuffix(path, "/"), ".git")
 
-	// Handle git@github.com: format
-	if strings.HasPrefix(repo, "git@github.com:") {
-		parts := strings.Split(repo, ":")
-		if len(parts) >= 2 {
-			orgRepo := strings.TrimSuffix(parts[1], ".git")
-			return orgRepo
+	parts := strings.Split(path, "/")
+	if len(parts) != 2 {
+		return ""
+	}
+	for _, part := range parts {
+		if part == "" || part == "." || part == ".." {
+			return ""
 		}
 	}
-
-	// Handle org/repo format
-	if strings.Contains(repo, "/") && !strings.Contains(repo, "://") {
-		return repo
-	}
-
-	return ""
+	return path
 }
 
-// githubOwner returns the authenticated GitHub username, falling back to
-// the git global user.name slug, then the empty string.
+// githubOwner returns the user's GitHub login from local config only:
+// github_user in config.yaml, then git's github.user, else "".
+// It never asks the network, so a repository's location cannot change offline.
 func githubOwner() string {
-	// Try gh CLI first (most reliable)
-	if out, err := exec.Command("gh", "api", "user", "--jq", ".login").Output(); err == nil {
-		if login := strings.TrimSpace(string(out)); login != "" {
-			return login
-		}
+	if user := readConfig().GithubUser; user != "" {
+		return user
 	}
-	// Fall back to git config
-	if out, err := exec.Command("git", "config", "--global", "github.user").Output(); err == nil {
-		if user := strings.TrimSpace(string(out)); user != "" {
-			return user
-		}
+	out, err := exec.Command("git", "config", "--global", "github.user").Output()
+	if err != nil {
+		return ""
 	}
-	return ""
+	return strings.TrimSpace(string(out))
 }
 
-// defaultClonePath returns the conventional local path for a given org/repo:
-//   - own repos  (org == GitHub login)  → ~/shalomb/REPO
-//   - everything else                   → ~/projects/ORG/REPO
+// defaultClonePath returns the conventional local path for a given OWNER/REPO:
+//   - own repos        → ~/OWNER/REPO, OWNER spelled as configured
+//   - everything else  → ~/projects/OWNER/REPO
 func defaultClonePath(normalizedRepo string) string {
 	home := os.Getenv("HOME")
-	parts := strings.SplitN(normalizedRepo, "/", 2)
-	if len(parts) != 2 {
-		return filepath.Join(home, "projects", normalizedRepo)
+	org, repo, _ := strings.Cut(normalizedRepo, "/")
+	if owner := githubOwner(); strings.EqualFold(org, owner) {
+		return filepath.Join(home, owner, repo)
 	}
-	org, repo := parts[0], parts[1]
-	owner := githubOwner()
-	if owner != "" && strings.EqualFold(org, owner) {
-		// Own repo: ~/shalomb/REPO  (using actual org name, not owner alias)
-		return filepath.Join(home, org, repo)
-	}
-	// Third-party: ~/projects/ORG/REPO
 	return filepath.Join(home, "projects", org, repo)
 }
 

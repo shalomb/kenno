@@ -186,8 +186,10 @@ curve. The implementation is `calculateFrecencyScore` in `cmd/dirs.go`.
   through the REST API and runs a bounded-parallel `git fetch --all --prune`
   (20 at a time) over local repos. Modes: `full`, `incremental`, `metadata`, `repos`.
 * **`kenno clone OWNER/REPO`** puts your own repos at `~/OWNER/REPO` and
-  everyone else's at `~/projects/OWNER/REPO`, so paths are predictable
-  without configuration. `--suggest` shows the choice without cloning.
+  everyone else's at `~/projects/OWNER/REPO`. "Your own" comes from local
+  config only (`github_user` in `config.yaml`, then git's `github.user`), never
+  from `gh` or the network, so a repo's path is the same online and offline.
+  `--suggest` shows the choice without cloning.
 
 ## Concurrency and integrity
 

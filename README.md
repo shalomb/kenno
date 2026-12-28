@@ -91,7 +91,7 @@ d() { cd "$(kenno dirs --format simple | fzf)" || return; }
 | `kenno projects` | List Git repositories under your project roots (`--refresh` to rescan) |
 | `kenno dirs` | Rank directories by frecency (`--demo` shows the scoring curve) |
 | `kenno github` | List your GitHub repositories via `gh` (`--refresh`, `--list`, `--clear`) |
-| `kenno clone OWNER/REPO` | Clone to `~/OWNER/REPO` (yours) or `~/projects/OWNER/REPO` (others); `--suggest` to preview |
+| `kenno clone OWNER/REPO` | Clone to `~/OWNER/REPO` (yours, per `github_user`) or `~/projects/OWNER/REPO` (others), online or offline; `--suggest` to preview |
 | `kenno sync` | Sync GitHub metadata and `git fetch` local repos (`--type full|incremental|metadata|repos`, `--dry-run`) |
 | `kenno now scan` | Work in flight across your repos: unmerged and unpushed branches, dirty worktrees, stashes, significant commits (`--json`) |
 | `kenno integrity` | Check the database for corruption, orphans and duplicates |
@@ -118,7 +118,7 @@ the frecency formula and the known rough edges.
 
 | Path | Purpose |
 |---|---|
-| `$XDG_CONFIG_HOME/kenno/config.yaml` | Project roots (optional) |
+| `$XDG_CONFIG_HOME/kenno/config.yaml` | Project roots (`projects`) and your GitHub login (`github_user`), both optional |
 | `$XDG_CACHE_HOME/kenno/kenno.db` | The index; safe to delete, rebuilt on `--refresh` |
 | `$XDG_CACHE_HOME/kenno/now-scan.json` | `now scan` cache; reused for unchanged repos, safe to delete. Worktree state in cool repos can be stale ([ADR-0002](architecture/ADRs/ADR-0002-serve-cool-repos-from-the-scan-cache.md)) |
 

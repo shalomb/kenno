@@ -23,21 +23,27 @@ func getDatabasePath() string { return paths.DatabasePath() }
 
 // Config represents the kenno configuration structure
 type Config struct {
-	Projects []string `yaml:"projects"`
+	Projects   []string `yaml:"projects"`
+	GithubUser string   `yaml:"github_user"`
 }
 
-// readYAMLConfig reads project directories from config.yaml
-func readYAMLConfig() []string {
-	configFile := paths.ConfigFile()
-	data, err := os.ReadFile(configFile)
+// readConfig reads config.yaml; a missing or invalid file is an empty Config.
+func readConfig() Config {
+	data, err := os.ReadFile(paths.ConfigFile())
 	if err != nil {
-		return nil
+		return Config{}
 	}
 
 	var config Config
 	if err := yaml.Unmarshal(data, &config); err != nil {
-		return nil
+		return Config{}
 	}
+	return config
+}
+
+// readYAMLConfig reads project directories from config.yaml
+func readYAMLConfig() []string {
+	config := readConfig()
 
 	// Expand ~ to home directory
 	var expandedPaths []string
