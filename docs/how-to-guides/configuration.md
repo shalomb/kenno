@@ -84,8 +84,11 @@ repository is used for that owner: `kenno clone OWNER/REPO` then goes to
 
 - A folder holds a repository when a direct subfolder contains `.git`, as a
   directory or a file. Deeper repositories do not count.
-- When `REPO` already exists in only one of `~/OWNER` and `~/projects/OWNER`,
-  that copy's place is used. When it is in both or neither, `~/OWNER` wins.
+- An existing copy wins: a `REPO` folder (ignoring case) that contains `.git`.
+  Home folders are searched first, then those under `~/projects`. A plain
+  folder named `REPO` is not a copy.
+- If an owner folder or a candidate's `.git` cannot be read, `kenno clone`
+  names it and clones nothing.
 - Nothing is moved, renamed or deleted.
 
 If `config.yaml` cannot be read or parsed, `kenno clone` names the file and

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -66,6 +67,19 @@ func (e cloneEnv) mkdir(t *testing.T, dir string) {
 	if err := os.MkdirAll(filepath.Join(e.home, dir), 0o755); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// lock removes all permissions from a directory relative to HOME.
+func (e cloneEnv) lock(t *testing.T, dir string) {
+	t.Helper()
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores permissions")
+	}
+	path := filepath.Join(e.home, dir)
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, 0o755) })
 }
 
 // serveGitHub serves https://github.com/ from local bare repositories, so no
@@ -287,7 +301,7 @@ func TestCloneUsesOwnerFolderInHome(t *testing.T) {
 	}{
 		{name: "new repo", dirs: []string{held}, repo: "oneTakeda/new", want: "oneTakeda/new"},
 		{name: "typed in another case", dirs: []string{held}, repo: "onetakeda/new", want: "oneTakeda/new"},
-		{name: "only in projects", dirs: []string{held, "projects/oneTakeda/Tool"}, repo: "oneTakeda/tool", want: "projects/oneTakeda/Tool"},
+		{name: "only in projects", dirs: []string{held, "projects/oneTakeda/Tool/.git"}, repo: "oneTakeda/tool", want: "projects/oneTakeda/Tool"},
 		{name: "only in home", dirs: []string{held, "oneTakeda/Tool", "projects/oneTakeda"}, repo: "oneTakeda/tool", want: "oneTakeda/Tool"},
 		{name: "in both", dirs: []string{held, "oneTakeda/tool", "projects/oneTakeda/tool"}, repo: "oneTakeda/tool", want: "oneTakeda/tool"},
 		{name: "no repo in home folder", dirs: []string{"plugins/stuff"}, repo: "plugins/new", want: "projects/plugins/new"},
@@ -300,6 +314,13 @@ func TestCloneUsesOwnerFolderInHome(t *testing.T) {
 		{name: "only the other case holds a repo", dirs: []string{"onetakeda", "oneTakeda/old/.git"}, repo: "onetakeda/new", want: "oneTakeda/new", needsCaseSensitiveDir: true},
 		{name: "own repo ignores projects", dirs: []string{"projects/shalomb/kenno"}, repo: "shalomb/kenno", want: "shalomb/kenno"},
 		{name: "own repo, folder without repos", dirs: []string{"Shalomb"}, repo: "Shalomb/new", want: "shalomb/new"},
+		{name: "plain folder in home is no copy", dirs: []string{"acme/tool", "acme/old/.git", "projects/acme/tool/.git"}, repo: "acme/tool", want: "projects/acme/tool"},
+		{name: "plain folder in projects is no copy", dirs: []string{"acme/old/.git", "projects/acme/tool"}, repo: "acme/tool", want: "acme/tool"},
+		{name: "copy with .git file", dirs: []string{"acme/tool", "acme/old/.git"}, gitFiles: []string{"projects/acme/tool/.git"}, repo: "acme/tool", want: "projects/acme/tool"},
+		{name: "copy in both", dirs: []string{"acme/tool/.git", "projects/acme/tool/.git"}, repo: "acme/tool", want: "acme/tool"},
+		{name: "copy in a later home folder", dirs: []string{"Acme/old/.git", "acme/tool/.git"}, repo: "ACME/tool", want: "acme/tool", needsCaseSensitiveDir: true},
+		{name: "copy in a later projects folder", dirs: []string{"projects/ACME", "projects/acme/tool/.git"}, repo: "ACME/tool", want: "projects/acme/tool", needsCaseSensitiveDir: true},
+		{name: "copy beats plain folder of exact name", dirs: []string{"acme/tool", "acme/Tool/.git"}, repo: "acme/tool", want: "acme/Tool", needsCaseSensitiveDir: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -328,6 +349,69 @@ func TestCloneUsesOwnerFolderInHome(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("real clone beside an empty folder", func(t *testing.T) {
+		e := newCloneEnv(t, ghSucceeds)
+		e.serveGitHub(t, "acme/tool")
+		for _, dir := range []string{"acme/tool", "acme/old/.git", "projects/acme/tool/.git"} {
+			e.mkdir(t, dir)
+		}
+		out := e.run(t, buildKenno(t), "clone", "acme/tool")
+		if want := filepath.Join(e.home, "projects/acme/tool"); !strings.Contains(out, want) {
+			t.Errorf("clone acme/tool = %q, want it to name %s", out, want)
+		}
+		if _, err := os.Stat(filepath.Join(e.home, "acme/tool/.git")); err == nil {
+			t.Error("clone made a second copy in ~/acme/tool")
+		}
+	})
+
+	t.Run("dangling links do not exist", func(t *testing.T) {
+		e := newCloneEnv(t, ghSucceeds)
+		e.mkdir(t, "acme/old/.git")
+		e.mkdir(t, "acme/tool")
+		e.mkdir(t, "projects")
+		for _, link := range []string{"Acme-gone", "projects/acme", "acme/tool/.git"} {
+			if err := os.Symlink(filepath.Join(e.home, "gone"), filepath.Join(e.home, link)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.assertSuggests(t, "acme/tool", "acme/tool")
+	})
+
+	// locked is the folder that loses all permissions; a clone must name it.
+	unreadable := []struct{ name, locked, named string }{
+		{"owner folder in home", "acme", "acme"},
+		{"owner folder in projects", "projects/acme", "projects/acme"},
+		{".git of a candidate", "acme/tool", "acme/tool/.git"},
+	}
+	for _, tt := range unreadable {
+		t.Run("unreadable "+tt.name, func(t *testing.T) {
+			e := newCloneEnv(t, ghSucceeds)
+			e.serveGitHub(t, "acme/tool")
+			e.mkdir(t, tt.locked)
+			e.lock(t, tt.locked)
+			for _, args := range [][]string{{"clone", "--suggest", "acme/tool"}, {"clone", "acme/tool"}} {
+				stdout, stderr, err := e.runSplit(t, args...)
+				var exit *exec.ExitError
+				if !errors.As(err, &exit) || exit.ExitCode() != 1 || stdout != "" || !strings.Contains(stderr, filepath.Join(e.home, tt.named)) {
+					t.Errorf("%v: err %v, stdout %q, stderr %q", args, err, stdout, stderr)
+				}
+			}
+			for _, clone := range []string{"acme/tool/.git", "projects/acme/tool/.git"} {
+				if _, err := os.Stat(filepath.Join(e.home, clone)); err == nil {
+					t.Errorf("clone created ~/%s", clone)
+				}
+			}
+		})
+	}
+
+	t.Run("unreadable sibling repository", func(t *testing.T) {
+		e := newCloneEnv(t, ghSucceeds)
+		e.mkdir(t, "acme/locked")
+		e.mkdir(t, "acme/old/.git")
+		e.lock(t, "acme/locked")
+		e.assertSuggests(t, "acme/tool", "acme/tool")
+	})
 
 	t.Run("real clone", func(t *testing.T) {
 		e := newCloneEnv(t, ghSucceeds)
