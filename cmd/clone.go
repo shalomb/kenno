@@ -12,11 +12,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"syscall"
 
-	"github.com/shalomb/kenno/internal/cache"
 	"github.com/spf13/cobra"
 )
 
@@ -28,14 +26,18 @@ var (
 // cloneCmd represents the clone command
 var cloneCmd = &cobra.Command{
 	Use:   "clone [repository]",
-	Short: "Intelligently clone GitHub repositories",
-	Long: `Clone GitHub repositories with intelligent directory suggestions based on existing projects.
+	Short: "Clone GitHub repositories into predictable directories",
+	Long: `Clone a GitHub repository into a predictable directory.
 
-This command:
-- Analyzes existing project structure
-- Suggests optimal clone locations based on similarity
-- Handles both full GitHub URLs and org/repo format
-- Creates appropriate directory structure
+Give OWNER/REPO or a github.com URL. Without --target the location is:
+- your own repositories (github_user in config.yaml, then git's github.user):
+  ~/OWNER/REPO
+- anyone else's, when you already have a copy (a REPO folder containing .git):
+  that copy, looked for in home folders matching OWNER, then under ~/projects
+- otherwise ~/OWNER/REPO if a home folder matching OWNER holds a repository,
+  else ~/projects/OWNER/REPO
+
+Names are matched ignoring case. Nothing is moved.
 
 Examples:
   kenno clone shalomb/kenno
@@ -79,13 +81,6 @@ func init() {
 	rootCmd.AddCommand(cloneCmd)
 	cloneCmd.Flags().StringVar(&cloneTarget, "target", "", "Specific target directory for cloning")
 	cloneCmd.Flags().BoolVar(&cloneSuggest, "suggest", false, "Only suggest clone locations, don't actually clone")
-}
-
-// CloneSuggestion represents a suggested clone location
-type CloneSuggestion struct {
-	Path   string
-	Score  int
-	Reason string
 }
 
 // gitHubName matches the characters an owner or repository name can have.
@@ -250,112 +245,6 @@ func matchingDirs(parent, name string) ([]string, error) {
 		}
 	}
 	return found, readErr
-}
-
-// getExistingProjects gets existing projects from cache
-func getExistingProjects() []Project {
-	c := cache.New()
-	var cachedDirs []ProjectDir
-
-	if !c.Get("project-dirs", &cachedDirs) {
-		return []Project{}
-	}
-
-	var projects []Project
-	for _, dir := range cachedDirs {
-		dirProjects := findGitProjects([]string{dir.Path})
-		projects = append(projects, dirProjects...)
-	}
-
-	return projects
-}
-
-// suggestCloneLocation suggests optimal clone locations based on similarity
-func suggestCloneLocation(repo string, existingProjects []Project) []CloneSuggestion {
-	orgRepo := strings.Split(repo, "/")
-	if len(orgRepo) != 2 {
-		return []CloneSuggestion{}
-	}
-
-	org := orgRepo[0]
-	repoName := orgRepo[1]
-
-	var suggestions []CloneSuggestion
-
-	// Analyze existing project structure
-	orgPaths := make(map[string]int)
-	similarRepos := make(map[string]int)
-
-	for _, project := range existingProjects {
-		projectPath := project.Path
-		projectDir := filepath.Dir(projectPath)
-		projectName := filepath.Base(projectPath)
-
-		// Count org-based directories
-		if strings.Contains(projectDir, org) {
-			orgPaths[projectDir]++
-		}
-
-		// Find similar repository names
-		similarity := levenshteinDistance(strings.ToLower(repoName), strings.ToLower(projectName))
-		if similarity < 5 { // Threshold for similarity
-			similarRepos[projectDir] = similarity
-		}
-	}
-
-	// Generate suggestions based on analysis
-	home := os.Getenv("HOME")
-
-	// Suggestion 1: Existing org directory
-	for orgPath, count := range orgPaths {
-		suggestions = append(suggestions, CloneSuggestion{
-			Path:   filepath.Join(orgPath, repoName),
-			Score:  count * 10, // Higher score for more projects in this org
-			Reason: fmt.Sprintf("Existing %s directory (%d projects)", org, count),
-		})
-	}
-
-	// Suggestion 2: Similar repository locations
-	for similarPath, similarity := range similarRepos {
-		suggestions = append(suggestions, CloneSuggestion{
-			Path:   filepath.Join(similarPath, repoName),
-			Score:  20 - similarity, // Lower similarity = higher score
-			Reason: fmt.Sprintf("Similar repository location (distance: %d)", similarity),
-		})
-	}
-
-	// Suggestion 3: Default org-based location
-	defaultOrgPath := filepath.Join(home, "projects", org)
-	suggestions = append(suggestions, CloneSuggestion{
-		Path:   filepath.Join(defaultOrgPath, repoName),
-		Score:  5,
-		Reason: fmt.Sprintf("Default %s organization directory", org),
-	})
-
-	// Suggestion 4: Default projects location
-	defaultPath := filepath.Join(home, "projects", repoName)
-	suggestions = append(suggestions, CloneSuggestion{
-		Path:   defaultPath,
-		Score:  1,
-		Reason: "Default projects directory",
-	})
-
-	// Sort by score (highest first)
-	sort.Slice(suggestions, func(i, j int) bool {
-		return suggestions[i].Score > suggestions[j].Score
-	})
-
-	// Remove duplicates
-	seen := make(map[string]bool)
-	var unique []CloneSuggestion
-	for _, suggestion := range suggestions {
-		if !seen[suggestion.Path] {
-			seen[suggestion.Path] = true
-			unique = append(unique, suggestion)
-		}
-	}
-
-	return unique
 }
 
 // cloneRepo clones the repository to the target path

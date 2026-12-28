@@ -22,7 +22,7 @@ Usage:
   kenno [command]
 
 Available Commands:
-  clone       Intelligently clone GitHub repositories
+  clone       Clone GitHub repositories into predictable directories
   completion  Generate the autocompletion script for the specified shell
   dirs        List frequently accessed directories
   dirs-cache  Manage project directories cache
@@ -46,13 +46,17 @@ Use "kenno [command] --help" for more information about a command.
 ## kenno clone
 
 ```text
-Clone GitHub repositories with intelligent directory suggestions based on existing projects.
+Clone a GitHub repository into a predictable directory.
 
-This command:
-- Analyzes existing project structure
-- Suggests optimal clone locations based on similarity
-- Handles both full GitHub URLs and org/repo format
-- Creates appropriate directory structure
+Give OWNER/REPO or a github.com URL. Without --target the location is:
+- your own repositories (github_user in config.yaml, then git's github.user):
+  ~/OWNER/REPO
+- anyone else's, when you already have a copy (a REPO folder containing .git):
+  that copy, looked for in home folders matching OWNER, then under ~/projects
+- otherwise ~/OWNER/REPO if a home folder matching OWNER holds a repository,
+  else ~/projects/OWNER/REPO
+
+Names are matched ignoring case. Nothing is moved.
 
 Examples:
   kenno clone shalomb/kenno
