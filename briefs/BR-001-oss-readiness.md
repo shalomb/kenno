@@ -1,4 +1,4 @@
-[← Vision](../../product/vision.md)
+[← Vision](../product/vision.md)
 
 # BR-001: OSS readiness
 

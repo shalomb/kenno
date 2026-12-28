@@ -6,16 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
-- **Renamed from gum to kenno** so it is not confused with charmbracelet/gum. The binary, command and Go module (`github.com/shalomb/kenno`) are renamed ([BR-002](briefs/BR-002-kenno/brief.md)).
+- **Renamed from gum to kenno** so it is not confused with charmbracelet/gum. The binary, command and Go module (`github.com/shalomb/kenno`) are renamed ([BR-002](briefs/BR-002-kenno.md)).
 - The index lives at `~/.cache/kenno/kenno.db`. On first run an existing `~/.cache/gum` is moved there and `~/.cache/gum` is left as a link to it; a config at `~/.config/gum/config.yaml` is read until `~/.config/kenno/config.yaml` exists.
 - `make install` links `gum` to `kenno` for existing scripts, unless another `gum` is installed.
-- README and `docs/architecture.md` rewritten to match the code ([BR-001](briefs/BR-001-oss-readiness/brief.md)).
+- README and `docs/architecture.md` rewritten to match the code ([BR-001](briefs/BR-001-oss-readiness.md)).
 - ADR-0001 moved to `architecture/ADRs/` ([ADR-0001](architecture/ADRs/ADR-0001-remove-ttl-based-cache-invalidation.md)).
 
 ### Added
-- `kenno now scan`: work in flight across your repositories (unmerged and unpushed branches, dirty worktrees, stashes, significant commits), tiered by recent activity and cached ([BR-002](briefs/BR-002-kenno/brief.md) KR-4).
-- CI workflow, Dependabot, contributing guide, security policy, issue and PR templates ([BR-001](briefs/BR-001-oss-readiness/brief.md)).
-- Declarative-repository L1 planes: `catalog-info.yaml`, `AGENTS.md`, `GLOSSARY.md`, `product/`, `briefs/`, `architecture/` ([BR-001](briefs/BR-001-oss-readiness/brief.md)).
+- `kenno now scan`: work in flight across your repositories (unmerged and unpushed branches, dirty worktrees, stashes, significant commits), tiered by recent activity and cached ([BR-002](briefs/BR-002-kenno.md) KR-4).
+- CI workflow, Dependabot, contributing guide, security policy, issue and PR templates ([BR-001](briefs/BR-001-oss-readiness.md)).
+- Declarative-repository L1 planes: `catalog-info.yaml`, `AGENTS.md`, `GLOSSARY.md`, `product/`, `briefs/`, `architecture/` ([BR-001](briefs/BR-001-oss-readiness.md)).
 - `make docs` generates the command reference from `--help`; `make check` and `make ci` stations.
 - Apache-2.0 licence.
 
