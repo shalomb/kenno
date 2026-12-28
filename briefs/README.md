@@ -11,8 +11,10 @@ One file per change. The ID is permanent: commits, code and the changelog cite i
 
 ## Lifecycle
 
-1. **Shaping.** Copy [BR-000-template.md](BR-000-template.md) to `BR-NNN-<slug>.md` and add a row above.
-   Name the [vision outcome](../product/vision.md#outcomes) it serves.
+1. **Shaping.** Create `BR-NNN-<slug>.md` with the next free number and add a row above.
+   Start with a line giving its status, the [vision outcome](../product/vision.md#outcomes)
+   it serves and any brief it supersedes. Then cover the outcome, how you will check it,
+   constraints, examples and open questions. Leave out what you do not need.
 2. **Landed.** Condense the brief to its outcome, results, lasting constraints and evidence
    (Git history keeps the rest), and update the outcome's status in the vision.
    **Dropped** briefs keep one line that says why.
