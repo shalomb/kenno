@@ -3,8 +3,10 @@ package now
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -316,5 +318,24 @@ func TestWorktreeStatesReportsUntrackedSeparately(t *testing.T) {
 	gitT(t, dir, "add", "new.txt")
 	if st := status(); !st.dirty || st.untracked != 0 {
 		t.Fatalf("staged file should no longer count as untracked: %+v", st)
+	}
+}
+
+// A failed status leaves the worktree state unknown; it must not pass silently
+// as clean.
+func TestScanWarnsWhenStatusFails(t *testing.T) {
+	repo := filepath.Join(t.TempDir(), "proj")
+	newRepo(t, repo)
+	gitT(t, repo, "checkout", "-q", "-b", "feat/topic")
+	if err := os.WriteFile(filepath.Join(repo, ".git", "index"), []byte("corrupt"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var warnings []string
+	opts := scanOpts()
+	opts.Warnf = func(format string, args ...any) { warnings = append(warnings, fmt.Sprintf(format, args...)) }
+	snap := Scan(context.Background(), []RepoInput{{Path: repo}}, opts)
+	repoByName(t, snap, "proj")
+	if len(warnings) != 1 || !strings.Contains(warnings[0], repo) || !strings.Contains(warnings[0], "status") {
+		t.Fatalf("want one status warning naming %s, got %q", repo, warnings)
 	}
 }

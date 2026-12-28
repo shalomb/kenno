@@ -135,6 +135,9 @@ func printSnapshotText(out io.Writer, snap now.Snapshot) {
 			if b.Worktree != nil && b.Worktree.Dirty {
 				state += " dirty"
 			}
+			if b.Worktree != nil && b.Worktree.Untracked {
+				state += " untracked"
+			}
 			fmt.Fprintf(out, "     %s +%d/-%d unpushed=%d stashes=%d%s\n", b.Name, b.Ahead, b.Behind, b.Unpushed, b.Stashes, state)
 		}
 	}

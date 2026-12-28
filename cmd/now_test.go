@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/shalomb/kenno/internal/now"
@@ -73,5 +74,15 @@ func TestNowScanCacheLivesInKennoCacheDir(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", "")
 	if got, want := defaultNowCachePath(), filepath.Join(os.Getenv("HOME"), ".cache", "kenno", "now-scan.json"); got != want {
 		t.Errorf("without XDG: defaultNowCachePath() = %q, want %q", got, want)
+	}
+}
+
+func TestPrintSnapshotTextShowsUntracked(t *testing.T) {
+	var out bytes.Buffer
+	printSnapshotText(&out, now.Snapshot{Repos: []now.Repo{{Path: "/r", Branches: []now.Branch{
+		{Name: "topic", Worktree: &now.WorktreeState{Path: "/r", Untracked: true}},
+	}}}})
+	if !strings.Contains(out.String(), " untracked\n") {
+		t.Fatalf("untracked worktree not marked:\n%s", out.String())
 	}
 }
