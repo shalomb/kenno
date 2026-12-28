@@ -1,9 +1,10 @@
 # Changelog
 
-All notable changes to kenno (formerly gum). Each entry links its brief; structural changes also link ADRs.
-Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+All notable changes to kenno (formerly gum).
+release-please writes each release from the commit messages; do not add entries by hand.
+The section "Before 0.1.0" was written by hand.
 
-## [Unreleased]
+## [Before 0.1.0]
 
 ### Changed
 - **Renamed from gum to kenno** so it is not confused with charmbracelet/gum. The binary, command and Go module (`github.com/shalomb/kenno`) are renamed ([BR-002](briefs/BR-002-kenno.md)).
