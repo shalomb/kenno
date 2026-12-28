@@ -30,10 +30,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: linux_amd64, runner: ubuntu-24.04 }
-          - { platform: linux_arm64, runner: ubuntu-24.04-arm }
-          - { platform: darwin_amd64, runner: macos-15-intel }
-          - { platform: darwin_arm64, runner: macos-15 }
+          - { platform: linux_amd64, goarch: amd64, runner: ubuntu-24.04 }
+          - { platform: linux_arm64, goarch: arm64, runner: ubuntu-24.04-arm }
+          # Intel runners can queue without ever starting. Apple silicon builds
+          # for Intel with the same clang, and Rosetta runs the test.
+          - { platform: darwin_amd64, goarch: amd64, runner: macos-15 }
+          - { platform: darwin_arm64, goarch: arm64, runner: macos-15 }
+    env:
+      GOARCH: ${{ matrix.goarch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

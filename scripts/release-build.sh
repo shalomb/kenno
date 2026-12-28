@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Usage: release-build.sh VERSION [DIST_DIR]
-# Builds kenno for this machine's platform and writes
+# Builds kenno for this machine's platform (or GOARCH, on a Mac) and writes
 # DIST_DIR/kenno_OS_ARCH.tar.gz (default DIST_DIR: dist).
 #
-# The SQLite driver needs cgo, so each platform is built on its own runner
-# rather than cross-compiled. The names carry no version, so that
+# The SQLite driver needs cgo, so each platform is built on a runner with its own
+# C compiler; only macOS's can target both architectures. The names carry no version, so that
 # releases/latest/download/<name> is a stable link.
 set -euo pipefail
 version=${1:?usage: release-build.sh VERSION [DIST_DIR]}
