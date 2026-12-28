@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Apache-2.0 licence.
 
 ### Fixed
+- `kenno dirs` could list an old, heavily used directory above one you worked in today. Directories seen in the last 24 hours now come first; each group is still ordered by frecency score, ties by path. Scores and output fields are unchanged.
 - `gum --help` showed the Cobra scaffold text; removed the dead `--toggle` and `--clear-all-cache` flags.
 - Empty project queries returned `null` in JSON output instead of `[]`.
 - `kenno clone` could put one repository in different places, depending on network access or spelling (`.git`, trailing slash). Input that is not exactly `OWNER/REPO` is now rejected.

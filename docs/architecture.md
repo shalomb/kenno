@@ -157,8 +157,10 @@ For each repo kenno asks `git` for the `origin` remote and the current branch.
 
 ## Directory frecency
 
-`kenno dirs` ranks directories by *frecency*, a blend of how often and how
-recently a shell or process was sitting in them.
+`kenno dirs` lists every directory seen in the last 24 hours ahead of every
+older one. Within each of those two groups it ranks by *frecency*, a blend of
+how often and how recently a shell or process was sitting in them, highest
+score first, with ties broken by path (`sortDirEntries` in `cmd/dirs.go`).
 
 ```
 score = ln(frequency + 1) × recency × 1000
@@ -172,8 +174,8 @@ score = ln(frequency + 1) × recency × 1000
 | < 30 days | 0.5·e^(−0.02·(h−168)) |
 | older | 0.1·e^(−0.01·(h−720)), floored at 0.01 |
 
-The log keeps a directory you sat in all month from burying today's work;
-the floor keeps old directories reachable. `kenno dirs --demo` prints the
+The log gives diminishing returns to sheer frequency; the 24-hour grouping
+keeps a directory you sat in all month from burying today's work; the floor keeps old directories reachable. `kenno dirs --demo` prints the
 curve. The implementation is `calculateFrecencyScore` in `cmd/dirs.go`.
 
 ## GitHub and cloning

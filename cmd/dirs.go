@@ -133,10 +133,7 @@ func doUpdateDirs(format string, verbose bool, refresh bool) {
 	// Use merged data (current + historical)
 	entries = historicalEntries
 
-	// Sort by score (highest first)
-	sort.Slice(entries, func(i, j int) bool {
-		return entries[i].Score > entries[j].Score
-	})
+	sortDirEntries(entries, time.Now())
 
 	// Output based on format
 	switch format {
@@ -149,6 +146,22 @@ func doUpdateDirs(format string, verbose bool, refresh bool) {
 	default:
 		outputDefaultFormat(entries, verbose)
 	}
+}
+
+// sortDirEntries puts directories seen in the 24 hours before now ahead of all
+// older ones, then orders by score (highest first), then by path.
+func sortDirEntries(entries []*DirEntry, now time.Time) {
+	cutoff := now.Add(-24 * time.Hour)
+	sort.Slice(entries, func(i, j int) bool {
+		a, b := entries[i], entries[j]
+		if recent := a.LastSeen.After(cutoff); recent != b.LastSeen.After(cutoff) {
+			return recent
+		}
+		if a.Score != b.Score {
+			return a.Score > b.Score
+		}
+		return a.Path < b.Path
+	})
 }
 
 func fetchDirs() []*DirEntry {
