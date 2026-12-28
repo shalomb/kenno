@@ -2,7 +2,7 @@
 
 # BR-000: <change, in a few words>
 
-**Status:** shaping · **Serves:** <vision outcome> · **Supersedes:** <BR-NNN or none>
+**Status:** shaping · **Serves:** <outcome ID from the vision, e.g. O-3> · **Supersedes:** <BR-NNN or none>
 
 <!-- Copy this folder to briefs/BR-NNN-<slug>/. Blank sections are fine: an unknown is information. -->
 
