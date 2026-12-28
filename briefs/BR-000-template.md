@@ -1,10 +1,10 @@
-[← Vision](../../product/vision.md)
+[← Vision](../product/vision.md)
 
 # BR-000: <change, in a few words>
 
 **Status:** shaping · **Serves:** <outcome ID from the vision, e.g. O-3> · **Supersedes:** <BR-NNN or none>
 
-<!-- Copy this folder to briefs/BR-NNN-<slug>/. Blank sections are fine: an unknown is information. -->
+<!-- Copy this file to briefs/BR-NNN-<slug>.md. Blank sections are fine: an unknown is information. -->
 
 ## Outcome
 <!-- One sentence: what is true when this change is done? -->
@@ -28,4 +28,4 @@
 
 ## Settled
 <!-- Filled when the brief lands: scenarios tagged BR-000, ADRs written. Then set Status: landed
-     and condense the brief (see ../README.md): drop empty sections, plans and answered questions. -->
+     and condense the brief (see README.md): drop empty sections, plans and answered questions. -->
