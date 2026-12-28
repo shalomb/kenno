@@ -2,7 +2,9 @@ package cmd
 
 import (
 	"os"
+	"os/exec"
 	"os/user"
+	"strings"
 	"testing"
 )
 
@@ -30,6 +32,15 @@ func TestMain(m *testing.M) {
 	home, err := os.MkdirTemp("", "kenno-test-home-")
 	if err != nil {
 		panic(err)
+	}
+	// Go derives its caches from HOME. Keep the real ones, or buildKenno
+	// recompiles the standard library in every run.
+	for _, env := range []string{"GOCACHE", "GOMODCACHE"} {
+		out, err := exec.Command("go", "env", env).Output()
+		if err != nil {
+			panic(err)
+		}
+		os.Setenv(env, strings.TrimSpace(string(out)))
 	}
 	for env, dir := range map[string]string{
 		"HOME":            home,
