@@ -126,12 +126,6 @@ func scanRepo(ctx context.Context, git Git, loc RepoLocation, remote string, opt
 	if tier == TierCold {
 		return repo, opts.AllTiers, nil
 	}
-	wtOut, err := git.Run(ctx, loc.Root, "worktree", "list", "--porcelain")
-	if err != nil {
-		return repo, false, err
-	}
-	worktrees := ParseWorktreePorcelain(wtOut)
-
 	var entry cacheEntry
 	hit := false
 	if opts.Cache != nil && tier != TierHot {
@@ -142,22 +136,38 @@ func scanRepo(ctx context.Context, git Git, loc RepoLocation, remote string, opt
 		opts.Cache.hit()
 		repo = *entry.Repo
 		repo.Tier = tier
-	} else {
+		// ADR-0002: cool repos trade fresh worktree state for speed.
+		if tier == TierCool && entry.Settled {
+			return repo, entry.Keep, nil
+		}
+	}
+
+	wtOut, err := git.Run(ctx, loc.Root, "worktree", "list", "--porcelain")
+	if err != nil {
+		return repo, false, err
+	}
+	worktrees := ParseWorktreePorcelain(wtOut)
+	if !hit {
 		if repo, err = scanRepoGit(ctx, git, loc, repo, worktrees, opts); err != nil {
 			return repo, false, err
-		}
-		if opts.Cache != nil {
-			opts.Cache.put(loc.Root, cacheEntry{Mtime: repo.MetadataMtime, Repo: &repo})
 		}
 	}
 
 	states := worktreeStates(ctx, git, worktrees)
+	settled := true
 	for _, w := range worktrees {
-		if err := states[w.Path].err; err != nil {
-			opts.warnf("worktree %s: state unknown, reported as clean: %v", w.Path, err)
+		st := states[w.Path]
+		if st.err != nil {
+			opts.warnf("worktree %s: state unknown, reported as clean: %v", w.Path, st.err)
+		}
+		if st.err != nil || st.missing {
+			settled = false
 		}
 	}
 	out, keep := withWorktreeStates(repo, worktrees, states)
+	if opts.Cache != nil {
+		opts.Cache.put(loc.Root, cacheEntry{Mtime: out.MetadataMtime, Repo: &out, Keep: keep, Settled: settled})
+	}
 	return out, keep, nil
 }
 
@@ -223,8 +233,8 @@ func scanRepoGit(ctx context.Context, git Git, loc RepoLocation, repo Repo, work
 }
 
 // withWorktreeStates returns a copy of repo with the state of its worktrees
-// filled in, and whether the repo has anything in flight. It leaves repo
-// unchanged because the cache may hold it.
+// replaced by states, and whether the repo has anything in flight. It leaves
+// repo unchanged because the cache may hold it.
 func withWorktreeStates(repo Repo, worktrees []WorktreeEntry, states map[string]worktreeStatus) (Repo, bool) {
 	byBranch := map[string]WorktreeEntry{}
 	for _, w := range worktrees {
@@ -236,6 +246,7 @@ func withWorktreeStates(repo Repo, worktrees []WorktreeEntry, states map[string]
 	keep := false
 	branches := make([]Branch, 0, len(repo.Branches))
 	for _, b := range repo.Branches {
+		b.Worktree, b.Orphan = nil, false
 		if w, ok := byBranch[b.Name]; ok && !w.Bare {
 			st := states[w.Path]
 			b.Worktree = &WorktreeState{Path: w.Path, Dirty: st.dirty, Untracked: st.untracked > 0}

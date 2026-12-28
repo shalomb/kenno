@@ -29,7 +29,11 @@ worktrees, stashes and the significant (feat/fix/breaking) commits on each branc
 Repositories come from --repo (repeatable) or, when absent, from the same
 project list as 'kenno projects'. Each repo is tiered hot/warm/cool/cold by the
 newest mtime of its git metadata; cold repos are never scanned and are only
-listed (as stubs) with --all-tiers. Repos with nothing in flight are omitted.`,
+listed (as stubs) with --all-tiers. Repos with nothing in flight are omitted.
+
+Cool repos are served from the scan cache until their git metadata changes, so
+edits, new files, and removed or moved worktrees there can go unreported. Pass
+--cache "" to read everything live.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		repos, _ := cmd.Flags().GetStringArray("repo")

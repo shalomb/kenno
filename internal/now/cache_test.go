@@ -232,3 +232,93 @@ func TestCacheDoesNotShareReposWithOldFormat(t *testing.T) {
 		t.Error("old versions would misread the new cache under \"entries\"")
 	}
 }
+
+// coolScan returns a function that scans repo as a cool repo with a shared cache.
+func coolScan(repo string, opts *Options) func() Snapshot {
+	*opts = scanOpts()
+	opts.Now = time.Now().Add(30 * 24 * time.Hour)
+	opts.Cache = NewCache()
+	return func() Snapshot { return Scan(context.Background(), []RepoInput{{Path: repo}}, *opts) }
+}
+
+// ADR-0002: an unchanged cool repo is served from the cache without git calls,
+// so a new file stays unreported until the repo's metadata moves.
+func TestScanCacheServesCoolRepoWithoutLiveState(t *testing.T) {
+	repo := filepath.Join(t.TempDir(), "proj")
+	newRepo(t, repo)
+	gitT(t, repo, "checkout", "-q", "-b", "feat/topic")
+	var opts Options
+	scan := coolScan(repo, &opts)
+	scan()
+	if err := os.WriteFile(filepath.Join(repo, "new.txt"), []byte("new\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := repoByName(t, scan(), "proj")
+	if b := branchByName(t, r, "feat/topic"); r.Tier != TierCool || opts.Cache.Hits != 1 || b.Worktree == nil || b.Worktree.Untracked {
+		t.Fatalf("tier=%s hits=%d worktree=%+v, want the cached state", r.Tier, opts.Cache.Hits, b.Worktree)
+	}
+}
+
+// A repo that cools down keeps the state that its last live scan saw.
+func TestScanCacheCoolRepoKeepsLastLiveState(t *testing.T) {
+	repo := filepath.Join(t.TempDir(), "proj")
+	newRepo(t, repo)
+	gitT(t, repo, "checkout", "-q", "-b", "feat/topic")
+	var opts Options
+	scan := coolScan(repo, &opts)
+	cool := opts.Now
+	opts.Now = time.Now().Add(72 * time.Hour) // warm
+	scan()
+	if err := os.WriteFile(filepath.Join(repo, "new.txt"), []byte("new\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	scan() // warm hit: reads the new file live
+	opts.Now = cool
+	if b := branchByName(t, repoByName(t, scan(), "proj"), "feat/topic"); b.Worktree == nil || !b.Worktree.Untracked {
+		t.Fatalf("lost the last live state: %+v", b.Worktree)
+	}
+}
+
+// ADR-0002: a missing worktree is rechecked live, so a cool repo never reports
+// an orphan from the cache.
+func TestScanCacheCoolRepoRechecksOrphan(t *testing.T) {
+	tmp := t.TempDir()
+	repo, wt := filepath.Join(tmp, "proj"), filepath.Join(tmp, "wt")
+	newRepo(t, repo)
+	gitT(t, repo, "worktree", "add", "-q", "-b", "topic", wt)
+	later := time.Now().Add(10 * time.Second)
+	if err := os.Chtimes(filepath.Join(repo, ".git", "index"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(wt); err != nil {
+		t.Fatal(err)
+	}
+	var opts Options
+	scan := coolScan(repo, &opts)
+	if b := branchByName(t, repoByName(t, scan(), "proj"), "topic"); !b.Orphan {
+		t.Fatalf("missing worktree not an orphan: %+v", b)
+	}
+	gitT(t, repo, "worktree", "prune")
+	if b := branchByName(t, repoByName(t, scan(), "proj"), "topic"); b.Orphan || b.Worktree != nil {
+		t.Fatalf("stale orphan: orphan=%v worktree=%+v", b.Orphan, b.Worktree)
+	}
+}
+
+// ADR-0002: a failed git status is never cached as clean.
+func TestScanCacheCoolRepoRetriesFailedStatus(t *testing.T) {
+	repo := filepath.Join(t.TempDir(), "proj")
+	newRepo(t, repo)
+	gitT(t, repo, "checkout", "-q", "-b", "feat/topic")
+	if err := os.WriteFile(filepath.Join(repo, ".git", "index"), []byte("corrupt"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var opts Options
+	scan := coolScan(repo, &opts)
+	warnings := 0
+	opts.Warnf = func(string, ...any) { warnings++ }
+	scan()
+	scan()
+	if warnings != 2 {
+		t.Fatalf("warnings=%d, want one per scan", warnings)
+	}
+}

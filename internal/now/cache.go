@@ -11,10 +11,10 @@ import (
 )
 
 // Cache remembers each repo's last scan keyed by its git metadata mtime, so
-// a repo whose metadata has not moved costs a git worktree list and one git
-// status per worktree instead of a full scan. Neither is cached: editing files
-// does not touch git metadata, and removing or moving a worktree may not move
-// the newest mtime. Hot repos bypass the cache.
+// a repo whose metadata has not moved avoids a full scan. Editing files does
+// not touch git metadata, and removing or moving a worktree may not move the
+// newest mtime, so warm repos still read worktree state live. Cool repos are
+// served entirely from the cache (ADR-0002). Hot repos bypass it.
 type Cache struct {
 	mu         sync.Mutex
 	Entries    map[string]cacheEntry  `json:"repos"` // not "entries": older versions used it for another format
@@ -54,7 +54,11 @@ func (c *Cache) putBranch(key string, e branchEntry) {
 
 type cacheEntry struct {
 	Mtime time.Time `json:"mtime"`
-	Repo  *Repo     `json:"repo,omitempty"` // without worktree state
+	Repo  *Repo     `json:"repo,omitempty"`
+	Keep  bool      `json:"keep"`
+	// Settled means that every worktree existed and git status succeeded. Other
+	// states are read live again rather than served from the cache.
+	Settled bool `json:"settled"`
 }
 
 // reusable reports whether e still describes a repo with this metadata mtime.

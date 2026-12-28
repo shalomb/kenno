@@ -120,7 +120,7 @@ the frecency formula and the known rough edges.
 |---|---|
 | `$XDG_CONFIG_HOME/kenno/config.yaml` | Project roots (optional) |
 | `$XDG_CACHE_HOME/kenno/kenno.db` | The index; safe to delete, rebuilt on `--refresh` |
-| `$XDG_CACHE_HOME/kenno/now-scan.json` | `now scan` cache; reused for unchanged repos, safe to delete |
+| `$XDG_CACHE_HOME/kenno/now-scan.json` | `now scan` cache; reused for unchanged repos, safe to delete. Worktree state in cool repos can be stale ([ADR-0002](architecture/ADRs/ADR-0002-serve-cool-repos-from-the-scan-cache.md)) |
 
 ## Troubleshoot
 
