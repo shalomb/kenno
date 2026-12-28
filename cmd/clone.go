@@ -4,13 +4,16 @@ Copyright © 2023 shalomb <s.bhooshi@gmail.com>
 package cmd
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 
 	"github.com/shalomb/kenno/internal/cache"
 	"github.com/spf13/cobra"
@@ -122,10 +125,10 @@ func githubOwner() (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-// defaultClonePath returns the conventional local path for a given OWNER/REPO:
+// defaultClonePath returns the local path for a given OWNER/REPO:
 //   - own repos        → ~/OWNER/REPO, OWNER spelled as configured
-//   - everything else  → ~/projects/OWNER/REPO, or ~/OWNER/REPO when ~/OWNER
-//     holds a repository and ~/projects/OWNER does not alone have REPO
+//   - everything else  → the existing copy (see otherOwnerPath), else
+//     ~/OWNER/REPO when ~/OWNER holds a repository, else ~/projects/OWNER/REPO
 //
 // An existing directory that differs only in case is reused.
 func defaultClonePath(normalizedRepo string) (string, error) {
@@ -135,30 +138,63 @@ func defaultClonePath(normalizedRepo string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var ownerDir string
-	if strings.EqualFold(org, owner) {
-		ownerDir = filepath.Join(home, owner)
-	} else {
-		ownerDir = otherOwnerDir(home, org, repo)
+	if !strings.EqualFold(org, owner) {
+		return otherOwnerPath(home, org, repo)
 	}
+	ownerDir := filepath.Join(home, owner)
 	return filepath.Join(ownerDir, existingName(ownerDir, repo)), nil
 }
 
-// otherOwnerDir picks the folder for an owner who is not the user.
-func otherOwnerDir(home, org, repo string) string {
+// otherOwnerPath returns the path for an owner who is not the user. The first
+// copy of repo wins: in the home folders matching org, then in those under
+// ~/projects. A copy makes its home folder one that holds a repository.
+func otherOwnerPath(home, org, repo string) (string, error) {
 	projects := filepath.Join(home, "projects")
-	inProjects := filepath.Join(projects, existingName(projects, org))
-	for _, name := range matchingDirs(home, org) {
-		inHome := filepath.Join(home, name)
-		if !holdsRepo(inHome) {
-			continue
+	defaultDir := ""
+	for _, parent := range []string{home, projects} {
+		names, err := matchingDirs(parent, org)
+		if err != nil {
+			return "", err
 		}
-		if len(matchingDirs(inProjects, repo)) > 0 && len(matchingDirs(inHome, repo)) == 0 {
-			return inProjects
+		for _, name := range names {
+			dir := filepath.Join(parent, name)
+			if found, err := findCopy(dir, repo); found != "" || err != nil {
+				return found, err
+			}
+			if parent == home && defaultDir == "" && holdsRepo(dir) {
+				defaultDir = dir
+			}
 		}
-		return inHome
 	}
-	return inProjects
+	if defaultDir == "" {
+		defaultDir = filepath.Join(projects, existingName(projects, org))
+	}
+	return filepath.Join(defaultDir, existingName(defaultDir, repo)), nil
+}
+
+// findCopy returns the first directory in dir that matches repo and contains
+// .git, or "".
+func findCopy(dir, repo string) (string, error) {
+	names, err := matchingDirs(dir, repo)
+	if err != nil {
+		return "", err
+	}
+	for _, name := range names {
+		path := filepath.Join(dir, name)
+		_, err := os.Stat(filepath.Join(path, ".git"))
+		if err == nil {
+			return path, nil
+		}
+		if !absent(err) {
+			return "", err
+		}
+	}
+	return "", nil
+}
+
+// absent reports whether err means that the path does not exist.
+func absent(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
 }
 
 // holdsRepo reports whether a direct subfolder of dir is a Git repository.
@@ -175,7 +211,7 @@ func holdsRepo(dir string) bool {
 
 // existingName returns the first of matchingDirs, or name without one.
 func existingName(parent, name string) string {
-	if found := matchingDirs(parent, name); len(found) > 0 {
+	if found, _ := matchingDirs(parent, name); len(found) > 0 {
 		return found[0]
 	}
 	return name
@@ -183,15 +219,23 @@ func existingName(parent, name string) string {
 
 // matchingDirs returns the names of the directories in parent that equal name
 // ignoring case: name itself first if present, then the others in sorted order.
-func matchingDirs(parent, name string) []string {
-	entries, _ := os.ReadDir(parent) // sorted; a missing parent has no entries
+// The error is the first thing that could not be read; absence is not one.
+func matchingDirs(parent, name string) ([]string, error) {
+	entries, readErr := os.ReadDir(parent) // sorted
+	if absent(readErr) {
+		readErr = nil
+	}
 	var found []string
 	for _, entry := range entries {
 		if !strings.EqualFold(entry.Name(), name) {
 			continue
 		}
 		// Stat, so that a symlink to a directory counts.
-		if info, err := os.Stat(filepath.Join(parent, entry.Name())); err != nil || !info.IsDir() {
+		info, err := os.Stat(filepath.Join(parent, entry.Name()))
+		if err != nil && !absent(err) && readErr == nil {
+			readErr = err
+		}
+		if err != nil || !info.IsDir() {
 			continue
 		}
 		if entry.Name() == name {
@@ -200,7 +244,7 @@ func matchingDirs(parent, name string) []string {
 			found = append(found, entry.Name())
 		}
 	}
-	return found
+	return found, readErr
 }
 
 // getExistingProjects gets existing projects from cache
