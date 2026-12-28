@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -87,6 +88,10 @@ type CloneSuggestion struct {
 	Reason string
 }
 
+// gitHubName matches the characters an owner or repository name can have.
+// Enterprise-managed user names have underscores.
+var gitHubName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
 // normalizeRepoURL reduces every accepted spelling of a GitHub repository to
 // OWNER/REPO. It returns "" for anything else.
 func normalizeRepoURL(repo string) string {
@@ -103,7 +108,7 @@ func normalizeRepoURL(repo string) string {
 		return ""
 	}
 	for _, part := range parts {
-		if part == "" || part == "." || part == ".." {
+		if part == "." || part == ".." || !gitHubName.MatchString(part) {
 			return ""
 		}
 	}

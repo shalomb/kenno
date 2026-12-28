@@ -156,6 +156,11 @@ func TestCloneSpellingsShareOnePath(t *testing.T) {
 	}
 }
 
+func TestCloneAcceptsNamePunctuation(t *testing.T) {
+	e := newCloneEnv(t, ghFails)
+	e.assertSuggests(t, "acme_corp-1/my_tool.v2-x", "projects/acme_corp-1/my_tool.v2-x")
+}
+
 func TestCloneRejectsInvalidRepositories(t *testing.T) {
 	e := newCloneEnv(t, ghFails)
 	for _, repo := range []string{
@@ -164,6 +169,8 @@ func TestCloneRejectsInvalidRepositories(t *testing.T) {
 		"https://github.com/acme", "https://github.com/acme/tool/tree/main",
 		"https://github.com/../tool", "git@github.com:acme", "git@github.com:acme/..",
 		"https://gitlab.com/acme/tool",
+		"https://github.com/acme/tool?tab=readme", "https://github.com/acme/tool#readme",
+		" acme/tool", "acme/tool ", "acme/my tool", "acmé/tool",
 	} {
 		out := e.run(t, buildKenno(t), "clone", "--suggest", repo)
 		if want := "Invalid repository format: " + repo + "\n"; out != want {
