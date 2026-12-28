@@ -9,7 +9,7 @@ Use these exact terms in briefs, ADRs, tests, code and docs.
 | **Index** | The SQLite database at `$XDG_CACHE_HOME/kenno/kenno.db`. | cache (for the whole DB), store |
 | **Refresh** | Rebuilding part of the index from disk, `/proc` or GitHub (`--refresh`, `sync`). | rescan, update (except the `update` command) |
 | **Read path** | A listing call that answers from the index without scanning. | cached mode |
-| **Frecency** | Directory rank from frequency and recency of sightings; see `calculateFrecencyScore`. | popularity, score (alone) |
+| **Frecency** | Directory score from frequency and recency of sightings (`calculateFrecencyScore`); `kenno dirs` orders by it after putting the last 24 hours first. | popularity, score (alone) |
 | **Sighting** | One observation of a process working directory under `$HOME`. | visit, hit |
 | **Picker** | The external tool that consumes kenno output: `fzf`, a tmux switcher, a shell function. | UI, frontend |
 | **kenno** | This tool. Finnish for a honeycomb cell. Formerly `gum`; unrelated to charmbracelet/gum. | gum |

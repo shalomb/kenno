@@ -21,7 +21,7 @@ scans the disk.
 
 ```console
 $ kenno projects --format simple | fzf        # pick a repo
-$ kenno dirs --format simple | head -5        # where you've been working, by frecency
+$ kenno dirs --format simple | head -5        # today's directories first, then by frecency
 ~/projects/shalomb/kenno
 ~/projects/shalomb/dotfiles
 ~/projects/acme/platform-api
@@ -38,8 +38,8 @@ every keypress. kenno splits the work: **cron writes, you read.**
 * **Instant reads.** `kenno projects` is a `SELECT` against a local database,
   not a filesystem walk ([ADR-0001](architecture/ADRs/ADR-0001-remove-ttl-based-cache-invalidation.md)).
 * **Frecency, from real usage.** `kenno dirs` samples the working directories
-  of running processes and ranks them by how often *and* how recently you
-  were there. No shell hooks to install.
+  of running processes, lists those seen in the last 24 hours first, and ranks
+  each group by how often *and* how recently you were there. No shell hooks to install.
 * **Picker-friendly.** Every list speaks `--format default|simple|fzf|json`.
 * **Predictable clones.** `kenno clone OWNER/REPO` always lands in the same
   place, so your muscle memory and your tmux sessions agree.
@@ -89,7 +89,7 @@ d() { cd "$(kenno dirs --format simple | fzf)" || return; }
 | Command | What it does |
 |---|---|
 | `kenno projects` | List Git repositories under your project roots (`--refresh` to rescan) |
-| `kenno dirs` | Rank directories by frecency (`--demo` shows the scoring curve) |
+| `kenno dirs` | Rank directories: last 24 hours first, then by frecency (`--demo` shows the scoring curve) |
 | `kenno github` | List your GitHub repositories via `gh` (`--refresh`, `--list`, `--clear`) |
 | `kenno clone OWNER/REPO` | Clone to `~/OWNER/REPO` (yours, per `github_user`) or `~/projects/OWNER/REPO` (others), online or offline; `--suggest` to preview |
 | `kenno sync` | Sync GitHub metadata and `git fetch` local repos (`--type full|incremental|metadata|repos`, `--dry-run`) |
