@@ -23,8 +23,29 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+          fetch-depth: 0
+      # The job always runs so the required "test" check always reports.
+      # On a PR that touches nothing make ci reads, the steps below skip.
+      # Keep this list in step with what make ci reads.
+      - name: Detect relevant changes
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "origin/$BASE...HEAD" -- \
+              ':(glob)**/*.go' go.mod go.sum Makefile scripts .github/workflows/ci.yml; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+            echo "No Go, build or script changes; skipping the merge gate."
+          else
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.relevant == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
-      - name: Merge gate
+      - if: steps.changes.outputs.relevant == 'true'
+        name: Merge gate
         run: make ci
