@@ -22,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Apache-2.0 licence.
 
 ### Fixed
+- `kenno clone` accepted names GitHub cannot have, such as a URL with `?tab=readme`; owner and repository may now contain only ASCII letters, digits, `.`, `_` and `-` ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
 - `kenno clone` of someone else's repository could make a second copy, because any folder named `REPO` counted as one and only one home folder was searched. A copy must now contain `.git`, every folder matching the owner is searched, and a folder that cannot be read stops the clone ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
 - `kenno dirs` could list an old, heavily used directory above one you worked in today. Directories seen in the last 24 hours now come first; each group is still ordered by frecency score, ties by path. Scores and output fields are unchanged. With more than 1,000 indexed directories, one used today could be missing from the list ([BR-003](briefs/BR-003-reliable-listing-and-clone.md)).
 - `gum --help` showed the Cobra scaffold text; removed the dead `--toggle` and `--clear-all-cache` flags.
