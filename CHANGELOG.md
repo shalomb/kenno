@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `make install` links `gum` to `kenno` for existing scripts, unless another `gum` is installed.
 - README and `docs/architecture.md` rewritten to match the code ([BR-001](briefs/BR-001-oss-readiness.md)).
 - ADR-0001 moved to `architecture/ADRs/` ([ADR-0001](architecture/ADRs/ADR-0001-remove-ttl-based-cache-invalidation.md)).
+- `kenno clone` decides the location from local config only (`github_user` in `config.yaml`, then git's `github.user`) and no longer asks `gh`. If you relied on the `gh` login and set neither, new clones of your own repositories now go to `~/projects/OWNER/REPO`; set `github_user` to keep `~/OWNER/REPO`. Existing clones are not moved.
 
 ### Added
 - `kenno now scan`: work in flight across your repositories (unmerged and unpushed branches, dirty worktrees, stashes, significant commits), tiered by recent activity and cached ([BR-002](briefs/BR-002-kenno.md) KR-4).
@@ -22,6 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - `gum --help` showed the Cobra scaffold text; removed the dead `--toggle` and `--clear-all-cache` flags.
 - Empty project queries returned `null` in JSON output instead of `[]`.
+- `kenno clone` could put one repository in different places, depending on network access or spelling (`.git`, trailing slash). Input that is not exactly `OWNER/REPO` is now rejected.
 
 ### Removed
 - Tracked binary, coverage output, ad-hoc test scripts and stale planning docs.

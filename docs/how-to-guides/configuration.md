@@ -57,6 +57,20 @@ projects:
 # Remove directories from this list to exclude them from scanning
 ```
 
+### Clone Location (`github_user`)
+
+`kenno clone OWNER/REPO` puts your own repositories at `~/OWNER/REPO` and all
+others at `~/projects/OWNER/REPO`. Tell kenno your GitHub login:
+
+```yaml
+github_user: your-login
+```
+
+Without this key kenno reads `git config --global github.user`. With neither,
+every clone goes to `~/projects/OWNER/REPO`. The owner match ignores case, and
+the directory is spelled as you configured it. kenno never asks `gh` or the
+network, so the location is the same offline.
+
 ## Configuration Generation
 
 Kenno automatically generates a config stub when:
