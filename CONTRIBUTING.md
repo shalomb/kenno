@@ -24,6 +24,9 @@ particular its "Known debt" section, which lists the changes most worth making.
 [release-please](https://github.com/googleapis/release-please) keeps a release pull request open
 with the next version and its changelog. Merging it tags `main` and publishes a GitHub release.
 
+GitHub holds CI on the release pull request until a maintainer selects **Approve workflows to run**.
+Each update to the pull request may need a new approval, so approve when you are ready to release.
+
 - `fix:` bumps the patch version and `feat:` the minor version. Before 1.0, a breaking change
   (`feat!:` or a `BREAKING CHANGE:` footer) also bumps the minor version.
 - Other types, such as `docs:` and `ci:`, do not cause a release.
