@@ -11,12 +11,13 @@ import (
 )
 
 // Cache remembers each repo's last scan keyed by its git metadata mtime, so
-// a repo whose metadata has not moved costs one git status per worktree
-// instead of a full scan. Worktree state is never served from the cache,
-// because editing files does not touch git metadata. Hot repos bypass it.
+// a repo whose metadata has not moved costs a git worktree list and one git
+// status per worktree instead of a full scan. Neither is cached: editing files
+// does not touch git metadata, and removing or moving a worktree may not move
+// the newest mtime. Hot repos bypass the cache.
 type Cache struct {
 	mu         sync.Mutex
-	Entries    map[string]cacheEntry  `json:"entries"`
+	Entries    map[string]cacheEntry  `json:"repos"` // not "entries": older versions used it for another format
 	Branches   map[string]branchEntry `json:"branches"`
 	Hits       int                    `json:"-"`
 	BranchHits int                    `json:"-"`
@@ -52,15 +53,13 @@ func (c *Cache) putBranch(key string, e branchEntry) {
 }
 
 type cacheEntry struct {
-	Mtime     time.Time       `json:"mtime"`
-	Repo      *Repo           `json:"repo,omitempty"` // without worktree state
-	Worktrees []WorktreeEntry `json:"worktrees,omitempty"`
+	Mtime time.Time `json:"mtime"`
+	Repo  *Repo     `json:"repo,omitempty"` // without worktree state
 }
 
 // reusable reports whether e still describes a repo with this metadata mtime.
-// Entries from versions that did not cache the worktree list are not reusable.
 func (e cacheEntry) reusable(mtime time.Time) bool {
-	return e.Repo != nil && len(e.Worktrees) > 0 && e.Mtime.Equal(mtime)
+	return e.Repo != nil && e.Mtime.Equal(mtime)
 }
 
 func NewCache() *Cache {

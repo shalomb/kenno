@@ -126,6 +126,12 @@ func scanRepo(ctx context.Context, git Git, loc RepoLocation, remote string, opt
 	if tier == TierCold {
 		return repo, opts.AllTiers, nil
 	}
+	wtOut, err := git.Run(ctx, loc.Root, "worktree", "list", "--porcelain")
+	if err != nil {
+		return repo, false, err
+	}
+	worktrees := ParseWorktreePorcelain(wtOut)
+
 	var entry cacheEntry
 	hit := false
 	if opts.Cache != nil && tier != TierHot {
@@ -137,32 +143,27 @@ func scanRepo(ctx context.Context, git Git, loc RepoLocation, remote string, opt
 		repo = *entry.Repo
 		repo.Tier = tier
 	} else {
-		var err error
-		var worktrees []WorktreeEntry
-		if repo, worktrees, err = scanRepoGit(ctx, git, loc, repo, opts); err != nil {
+		if repo, err = scanRepoGit(ctx, git, loc, repo, worktrees, opts); err != nil {
 			return repo, false, err
 		}
-		entry = cacheEntry{Mtime: repo.MetadataMtime, Repo: &repo, Worktrees: worktrees}
 		if opts.Cache != nil {
-			opts.Cache.put(loc.Root, entry)
+			opts.Cache.put(loc.Root, cacheEntry{Mtime: repo.MetadataMtime, Repo: &repo})
 		}
 	}
 
-	// Editing files does not move git metadata, so worktree state is always
-	// read live and never cached.
-	states := worktreeStates(ctx, git, entry.Worktrees)
-	for _, w := range entry.Worktrees {
+	states := worktreeStates(ctx, git, worktrees)
+	for _, w := range worktrees {
 		if err := states[w.Path].err; err != nil {
 			opts.warnf("worktree %s: state unknown, reported as clean: %v", w.Path, err)
 		}
 	}
-	out, keep := withWorktreeStates(repo, entry.Worktrees, states)
+	out, keep := withWorktreeStates(repo, worktrees, states)
 	return out, keep, nil
 }
 
 // scanRepoGit runs the shallow git reads for a non-cold repo, except for the
 // state of its worktrees, which withWorktreeStates adds.
-func scanRepoGit(ctx context.Context, git Git, loc RepoLocation, repo Repo, opts Options) (Repo, []WorktreeEntry, error) {
+func scanRepoGit(ctx context.Context, git Git, loc RepoLocation, repo Repo, worktrees []WorktreeEntry, opts Options) (Repo, error) {
 	repo.Scanned = true
 
 	if url, err := git.Run(ctx, loc.Root, "config", "--get", "remote.origin.url"); err == nil {
@@ -171,15 +172,9 @@ func scanRepoGit(ctx context.Context, git Git, loc RepoLocation, repo Repo, opts
 
 	refsOut, err := git.Run(ctx, loc.Root, "for-each-ref", "refs/heads", "--format="+ForEachRefFormat)
 	if err != nil {
-		return repo, nil, err
+		return repo, err
 	}
 	refs := ParseForEachRef(refsOut)
-
-	wtOut, err := git.Run(ctx, loc.Root, "worktree", "list", "--porcelain")
-	if err != nil {
-		return repo, nil, err
-	}
-	worktrees := ParseWorktreePorcelain(wtOut)
 
 	repo.DefaultBranch = defaultBranch(ctx, git, loc.Root, refs, worktrees)
 	base := baseRef(ctx, git, loc.Root, refs, repo.DefaultBranch)
@@ -224,7 +219,7 @@ func scanRepoGit(ctx context.Context, git Git, loc RepoLocation, repo Repo, opts
 		}
 		repo.Branches = append(repo.Branches, b)
 	}
-	return repo, worktrees, nil
+	return repo, nil
 }
 
 // withWorktreeStates returns a copy of repo with the state of its worktrees

@@ -2,6 +2,7 @@ package now
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -57,7 +58,7 @@ func TestScanCacheAlwaysRescansHotRepo(t *testing.T) {
 func TestCacheRoundTripsThroughFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "c.json")
 	c := NewCache()
-	c.put("/r", cacheEntry{Mtime: time.Unix(100, 0).UTC(), Repo: &Repo{Name: "r"}, Worktrees: []WorktreeEntry{{Path: "/r", Branch: "main"}}})
+	c.put("/r", cacheEntry{Mtime: time.Unix(100, 0).UTC(), Repo: &Repo{Name: "r"}})
 	if err := c.Save(path); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +66,7 @@ func TestCacheRoundTripsThroughFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e, ok := got.get("/r"); !ok || !e.reusable(time.Unix(100, 0)) || e.Repo.Name != "r" || e.Worktrees[0].Branch != "main" {
+	if e, ok := got.get("/r"); !ok || !e.reusable(time.Unix(100, 0)) || e.Repo.Name != "r" {
 		t.Fatalf("round trip: %+v %v", e, ok)
 	}
 	if _, err := LoadCache(filepath.Join(t.TempDir(), "missing.json")); err != nil {
@@ -156,27 +157,78 @@ func TestScanCacheHitKeepsRepoThatBecameDirty(t *testing.T) {
 	}
 }
 
-// Entries written before the worktree list was cached cannot be refreshed, so
-// they must be rescanned rather than trusted.
-func TestScanCacheRescansEntryWithoutWorktrees(t *testing.T) {
-	repo := filepath.Join(t.TempDir(), "proj")
-	newRepo(t, repo)
-	gitT(t, repo, "checkout", "-q", "-b", "feat/topic")
-	opts := scanOpts()
-	opts.Now = time.Now().Add(72 * time.Hour) // warm
-	opts.Cache = NewCache()
-	loc, err := LocateRepo(repo)
+// Removing or moving a worktree need not move the metadata mtime, so a cache hit
+// must read the worktree list live or it calls a healthy branch an orphan.
+func TestScanCacheHitSeesWorktreeListChanges(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		change func(repo, wt string)
+		want   string // worktree path relative to the temp dir; empty for none
+	}{
+		{"removed", func(repo, wt string) { gitT(t, repo, "worktree", "remove", wt) }, ""},
+		{"moved", func(repo, wt string) { gitT(t, repo, "worktree", "move", wt, wt+"2") }, "wt2"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tmp := t.TempDir()
+			repo, wt := filepath.Join(tmp, "proj"), filepath.Join(tmp, "wt")
+			newRepo(t, repo)
+			gitT(t, repo, "worktree", "add", "-q", "-b", "topic", wt)
+			// Later work in the main checkout is the newest metadata.
+			later := time.Now().Add(10 * time.Second)
+			if err := os.Chtimes(filepath.Join(repo, ".git", "index"), later, later); err != nil {
+				t.Fatal(err)
+			}
+			opts := scanOpts()
+			opts.Now = time.Now().Add(72 * time.Hour) // warm
+			opts.Cache = NewCache()
+
+			Scan(context.Background(), []RepoInput{{Path: repo}}, opts)
+			c.change(repo, wt)
+			snap := Scan(context.Background(), []RepoInput{{Path: repo}}, opts)
+			if opts.Cache.Hits != 1 {
+				t.Fatalf("hits=%d, want 1", opts.Cache.Hits)
+			}
+			b := branchByName(t, repoByName(t, snap, "proj"), "topic")
+			got := ""
+			if b.Worktree != nil {
+				got = filepath.Base(b.Worktree.Path)
+			}
+			if b.Orphan || got != c.want {
+				t.Fatalf("orphan=%v worktree=%q, want orphan=false worktree=%q", b.Orphan, got, c.want)
+			}
+		})
+	}
+}
+
+// Versions that cached worktree state stored repos under "entries". Neither
+// version may read the other's repos: the formats differ.
+func TestCacheDoesNotShareReposWithOldFormat(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.json")
+	old := `{"entries":{"/r":{"mtime":"2026-01-01T00:00:00Z","keep":true,"repo":{"name":"r"}}},"branches":{}}`
+	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LoadCache(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts.Cache.put(loc.Root, cacheEntry{
-		Mtime: MetadataMtime(loc.CommonDir).UTC().Truncate(time.Second),
-		Repo:  &Repo{Path: loc.Root, Name: "proj", Scanned: true},
-	})
-
-	snap := Scan(context.Background(), []RepoInput{{Path: repo}}, opts)
-	if opts.Cache.Hits != 0 {
-		t.Fatalf("old entry served from cache: hits=%d", opts.Cache.Hits)
+	if _, ok := c.get("/r"); ok {
+		t.Error("read a repo cached in the old format")
 	}
-	branchByName(t, repoByName(t, snap, "proj"), "feat/topic")
+
+	c.put("/r", cacheEntry{Mtime: time.Unix(100, 0).UTC(), Repo: &Repo{Name: "r"}})
+	if err := c.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := doc["entries"]; ok {
+		t.Error("old versions would misread the new cache under \"entries\"")
+	}
 }
