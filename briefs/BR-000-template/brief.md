@@ -27,4 +27,5 @@
 ## Open questions
 
 ## Settled
-<!-- Filled when the brief lands: scenarios tagged BR-000, ADRs written. Then set Status: landed. -->
+<!-- Filled when the brief lands: scenarios tagged BR-000, ADRs written. Then set Status: landed
+     and condense the brief (see ../README.md): drop empty sections, plans and answered questions. -->

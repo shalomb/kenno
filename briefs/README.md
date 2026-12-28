@@ -3,7 +3,12 @@
 # Briefs
 
 One brief per change. Copy [BR-000-template](BR-000-template/brief.md) to `BR-NNN-<slug>/brief.md`.
-Landed and dropped briefs are never edited; supersede them.
+A brief being shaped can be as long as it needs. When it lands, condense it to its outcome,
+results, lasting constraints and evidence; Git history keeps the full text.
+After that it is not edited: to change what it decided, write a new brief that supersedes it.
+Never move a brief or reuse its ID, or renumber its key results: code, commits and the changelog cite them.
+
+Status is one of *shaping*, *landed* or *dropped*.
 
 | ID | Change | Status |
 |---|---|---|
