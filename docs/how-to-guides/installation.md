@@ -9,7 +9,7 @@ Kenno provides multiple installation methods designed to be user-friendly and fo
 ### Prerequisites
 
 **Required Dependencies**
-- **Go 1.21+**: For building from source
+- **Go 1.26+**: For building from source
 - **SQLite3**: For database operations (usually pre-installed)
 
 **Install SQLite3**

@@ -355,7 +355,7 @@ go test -memprofile=mem.prof ./...
 - XDG compliance verified
 
 ### Test Environment
-- **Go Version**: 1.21+
+- **Go Version**: 1.26+
 - **SQLite**: Available system dependency
 - **OS**: Linux (primary), macOS, Windows
 
