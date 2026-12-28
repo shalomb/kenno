@@ -159,3 +159,4 @@ declarative-repository layout at level L1 ([catalog-info.yaml](catalog-info.yaml
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
