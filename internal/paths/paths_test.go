@@ -214,3 +214,33 @@ func TestAdoptLegacyCacheRenamesTheIndexAfterItsWAL(t *testing.T) {
 		t.Fatalf("AdoptLegacyCache: %v", err)
 	}
 }
+
+// A gum cache dir that is itself a symlink to a directory (a user who keeps
+// caches on another disk) is adopted; the kenno path then follows the same link.
+func TestAdoptLegacyCacheFollowsASymlinkedGumDir(t *testing.T) {
+	home := setHome(t)
+	target := filepath.Join(t.TempDir(), "elsewhere")
+	write(t, filepath.Join(target, "gum.db"), "index")
+	write(t, filepath.Join(target, "projects.json"), "cache")
+	if err := os.MkdirAll(filepath.Join(home, ".cache"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacy := filepath.Join(home, ".cache", "gum")
+	if err := os.Symlink(target, legacy); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := AdoptLegacyCache(); err != nil {
+		t.Fatalf("AdoptLegacyCache: %v", err)
+	}
+
+	if got := read(t, DatabasePath()); got != "index" {
+		t.Errorf("database content = %q, want the legacy index", got)
+	}
+	if got := read(t, filepath.Join(legacy, "projects.json")); got != "cache" {
+		t.Errorf("legacy path no longer resolves: %q", got)
+	}
+	if got := read(t, filepath.Join(target, "kenno.db")); got != "index" {
+		t.Errorf("data was not renamed in place on the other disk: %q", got)
+	}
+}

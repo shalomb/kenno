@@ -54,8 +54,12 @@ func (c *Cache) putBranch(key string, e branchEntry) {
 
 type cacheEntry struct {
 	Mtime time.Time `json:"mtime"`
-	Repo  *Repo     `json:"repo,omitempty"`
-	Keep  bool      `json:"keep"`
+	// Scanned is when the repo was scanned. Mtimes compare at 1s resolution, so
+	// an entry scanned within a second of its mtime may predate a change that
+	// left the mtime unchanged; such an entry is not reusable.
+	Scanned time.Time `json:"scanned"`
+	Repo    *Repo     `json:"repo,omitempty"`
+	Keep    bool      `json:"keep"`
 	// Settled means that every worktree existed and git status succeeded. Other
 	// states are read live again rather than served from the cache.
 	Settled bool `json:"settled"`
@@ -63,7 +67,7 @@ type cacheEntry struct {
 
 // reusable reports whether e still describes a repo with this metadata mtime.
 func (e cacheEntry) reusable(mtime time.Time) bool {
-	return e.Repo != nil && e.Mtime.Equal(mtime)
+	return e.Repo != nil && e.Mtime.Equal(mtime) && !e.Scanned.Before(e.Mtime.Add(time.Second))
 }
 
 func NewCache() *Cache {
@@ -122,11 +126,27 @@ func (c *Cache) Save(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
+	// A unique temp file in the same directory, so concurrent runs never
+	// interleave writes and the rename stays atomic.
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp*")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	tmp := f.Name()
+	_, werr := f.Write(raw)
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr == nil {
+		werr = os.Chmod(tmp, 0o644)
+	}
+	if werr == nil {
+		werr = os.Rename(tmp, path)
+	}
+	if werr != nil {
+		os.Remove(tmp)
+	}
+	return werr
 }
 
 // branch and storeBranch are nil-safe wrappers used by Scan.

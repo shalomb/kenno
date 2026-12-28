@@ -166,7 +166,7 @@ func scanRepo(ctx context.Context, git Git, loc RepoLocation, remote string, opt
 	}
 	out, keep := withWorktreeStates(repo, worktrees, states)
 	if opts.Cache != nil {
-		opts.Cache.put(loc.Root, cacheEntry{Mtime: out.MetadataMtime, Repo: &out, Keep: keep, Settled: settled})
+		opts.Cache.put(loc.Root, cacheEntry{Mtime: out.MetadataMtime, Scanned: opts.Now, Repo: &out, Keep: keep, Settled: settled})
 	}
 	return out, keep, nil
 }

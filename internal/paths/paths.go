@@ -64,7 +64,13 @@ func AdoptLegacyCache() error {
 	if err != nil {
 		return err
 	}
-	if !info.IsDir() {
+	if info.Mode()&os.ModeSymlink != 0 {
+		// Adopt a symlink to a directory (a cache kept on another disk); the
+		// rename below moves the link itself, so the data stays where it is.
+		if target, err := os.Stat(legacy); err != nil || !target.IsDir() {
+			return nil
+		}
+	} else if !info.IsDir() {
 		return nil
 	}
 	if err := renameIndex(legacy); err != nil {

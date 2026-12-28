@@ -58,7 +58,7 @@ func TestScanCacheAlwaysRescansHotRepo(t *testing.T) {
 func TestCacheRoundTripsThroughFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "c.json")
 	c := NewCache()
-	c.put("/r", cacheEntry{Mtime: time.Unix(100, 0).UTC(), Repo: &Repo{Name: "r"}})
+	c.put("/r", cacheEntry{Mtime: time.Unix(100, 0).UTC(), Scanned: time.Unix(200, 0).UTC(), Repo: &Repo{Name: "r"}})
 	if err := c.Save(path); err != nil {
 		t.Fatal(err)
 	}
@@ -320,5 +320,47 @@ func TestScanCacheCoolRepoRetriesFailedStatus(t *testing.T) {
 	scan()
 	if warnings != 2 {
 		t.Fatalf("warnings=%d, want one per scan", warnings)
+	}
+}
+
+// Concurrent saves must not share a temp file: interleaved writes could leave a
+// corrupt cache that then costs a full rescan.
+func TestCacheSaveUsesAUniqueTempFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "c.json")
+	if err := os.WriteFile(path+".tmp", []byte("another run is writing here"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c := NewCache()
+	if err := c.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(path + ".tmp"); string(got) != "another run is writing here" {
+		t.Errorf("Save touched the shared %s.tmp: %q", path, got)
+	}
+	left, _ := filepath.Glob(filepath.Join(dir, "*.tmp*"))
+	if len(left) != 1 {
+		t.Errorf("Save left temp files behind: %v", left)
+	}
+}
+
+// Mtimes are compared at 1s resolution, so a change in the same second as the
+// scan can leave the mtime unchanged. Such an entry is not trusted.
+func TestCacheEntryScannedInTheSameSecondIsNotReusable(t *testing.T) {
+	m := time.Unix(100, 0).UTC()
+	cases := []struct {
+		name    string
+		scanned time.Time
+		want    bool
+	}{
+		{"same second", m.Add(500 * time.Millisecond), false},
+		{"unknown scan time (old cache)", time.Time{}, false},
+		{"a full second later", m.Add(time.Second), true},
+	}
+	for _, tc := range cases {
+		e := cacheEntry{Mtime: m, Scanned: tc.scanned, Repo: &Repo{}}
+		if got := e.reusable(m); got != tc.want {
+			t.Errorf("%s: reusable = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
