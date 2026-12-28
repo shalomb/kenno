@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"runtime"
+	"runtime/debug"
 
 	"github.com/spf13/cobra"
 )
@@ -14,6 +15,25 @@ var (
 	BuildDate = "unknown"
 	GoVersion = runtime.Version()
 )
+
+// resolveBuild fills values that the Makefile did not set from the build
+// information Go embeds. `go install module@version` cannot pass -ldflags.
+func resolveBuild(version, commit string, info *debug.BuildInfo) (string, string) {
+	if info == nil {
+		return version, commit
+	}
+	if v := info.Main.Version; version == "dev" && v != "" && v != "(devel)" {
+		version = v
+	}
+	if commit == "unknown" {
+		for _, s := range info.Settings {
+			if s.Key == "vcs.revision" {
+				commit = s.Value
+			}
+		}
+	}
+	return version, commit
+}
 
 // versionCmd represents the version command
 var versionCmd = &cobra.Command{
@@ -40,8 +60,10 @@ func init() {
 }
 
 func showVersion() {
-	fmt.Printf("kenno version %s\n", Version)
-	fmt.Printf("  Git commit: %s\n", GitCommit)
+	info, _ := debug.ReadBuildInfo()
+	version, commit := resolveBuild(Version, GitCommit, info)
+	fmt.Printf("kenno version %s\n", version)
+	fmt.Printf("  Git commit: %s\n", commit)
 	fmt.Printf("  Build date: %s\n", BuildDate)
 	fmt.Printf("  Go version: %s\n", GoVersion)
 	fmt.Printf("  OS/Arch: %s/%s\n", runtime.GOOS, runtime.GOARCH)
